@@ -7,7 +7,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10191c;--card:#19262a;--ink:#e6efed;--mut:#9fb3b0;--line:#3b4d51;--acc:#4cc2a5;--on:#062019;--up:#6db3f2;--lo:#f0a64e;--warn:#f0a64e;--bad:#ff6b5e;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#10191c;--card:#19262a;--ink:#e6efed;--mut:#9fb3b0;--line:#3b4d51;--acc:#4cc2a5;--on:#062019;--up:#6db3f2;--lo:#f0a64e;--warn:#f0a64e;--bad:#ff6b5e;color-scheme:dark}
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1180px;margin:0 auto;padding:14px}h1{font-size:22px;margin:4px 0 12px}
 /* layout: one column on phones, two columns on desktop */
@@ -24,9 +24,10 @@ details{background:var(--card);border:1px solid var(--line);border-radius:8px;ma
 summary{font-weight:700;cursor:pointer}summary span{float:right;color:var(--acc)}
 .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
 details[open] .g{animation:in .3s ease}@keyframes in{from{opacity:0;transform:translateY(-6px)}}
-label{display:flex;flex-direction:column;justify-content:space-between;font-size:13px;color:var(--mut);min-width:0}.w{grid-column:1/-1}
+label{display:flex;flex-direction:column;justify-content:space-between;font-size:14px;font-weight:600;color:var(--ink);min-width:0}.w{grid-column:1/-1}
 input,select,textarea{width:100%;min-width:0;height:44px;margin-top:4px;padding:8px 10px;font:inherit;font-size:16px!important;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
 textarea{height:auto;min-height:76px}
+input[type=date]{-webkit-appearance:none;appearance:none;max-width:100%;text-align:left}
 input[type=number]{-moz-appearance:textfield}input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 button,a.btn{display:block;width:100%;text-align:center;margin:8px 0;padding:13px;border-radius:8px;border:1px solid var(--acc);font:700 16px system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--card);color:var(--acc);transition:transform .12s}
 a.btn{background:var(--acc);color:var(--on)}button:active,a.btn:active{transform:scale(.97)}button:disabled{opacity:.4}
@@ -40,12 +41,14 @@ details[data-ch=Upper] .bar i{background:var(--up)}details[data-ch=Lower] .bar i
 /* WIP rows */
 .wb{padding-left:10px}.wb.up{border-left:6px solid var(--up)}.wb.lo{border-left:6px solid var(--lo)}
 .wb.up>b{color:var(--up)}.wb.lo>b{color:var(--lo)}
-.wr{display:grid;grid-template-columns:1fr 1fr 1fr 44px;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px}
+.wr{display:grid;grid-template-columns:.9fr 1.25fr 1fr 44px;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px}
 .wr input,.wr button{height:44px;margin:0}.wr button{padding:0}
 .wr input:nth-child(1){grid-column:1/4;grid-row:1}.wr button{grid-column:4;grid-row:1}
 .wr input:nth-child(2){grid-column:1;grid-row:2}.wr input:nth-child(3){grid-column:2;grid-row:2}
 .wr span{grid-column:3;grid-row:2;text-align:right;font-weight:700;color:var(--acc);white-space:nowrap;font-size:14px}
+.wr input:nth-child(6){grid-column:1/-1;grid-row:3}
 .wb>button{margin-top:10px}
+.sec{background:transparent;color:var(--mut);border-color:var(--line);padding:10px;font-size:14px;font-weight:600}
 /* dashboard */
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}
 .kp div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;color:var(--mut);min-width:0;overflow:hidden}
@@ -60,6 +63,7 @@ details[data-ch=Upper] .bar i{background:var(--up)}details[data-ch=Lower] .bar i
 @keyframes bl{50%{opacity:.65}}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--line);padding:12px;border-radius:8px;font-size:13px}
 #pv img{width:100%;margin:6px 0;border:1px solid var(--line);border-radius:4px}
+@media(max-width:600px){summary{font-size:17px}.g{gap:12px}input,select{height:48px}.wr input,.wr button{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
 <h1>📊 Daily Sorting Report</h1>
@@ -92,12 +96,12 @@ const inp=(id,l,type='number',cls='')=>`<label class="${cls}">${l}${type=='area'
 const sel=(id,l,o)=>`<label>${l}<select id="${id}"><option value="">Select</option>${o.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
 const box=(t,h,open,pre='',id='')=>`<details ${id?`id="${id}"`:''} ${open?'open':''}><summary>${t}</summary>${pre}<div class="g">${h}</div></details>`;
 $('f').innerHTML=
- box('📅 Date and kiln output',inp('date','Date','date')+inp('kiu','🔵 Upper kiln output (SQM)')+inp('kil','🟠 Lower kiln output (SQM)'),true)+
- L.map(n=>box(`Line 0${n}<span id="e${n}"></span>`,sel('s'+n,'Tile size (cm)',SZ)+sel('c'+n,'Kiln channel',CHS)+inp('m'+n,'Pieces per minute')+inp('h'+n,'Run hours (day + night)')+inp('d'+n,'Day output (SQM)')+inp('n'+n,'Night output (SQM)')+DT.map((x,i)=>inp('x'+n+i,x+' (min)')).join(''),n==2,`<div class="bar"><i id="b${n}"></i></div><p class="tg" id="g${n}"></p>`,'ln'+n)).join('')+
- box('📦 Closing WIP',inp('risk','Pancon risk level (Pancons)','number','w')+CHS.map(K=>`<div class="w wb ${K=='Upper'?'up':'lo'}"><b>${ICON[K]} ${K} kiln</b> <small>1 layer = ${LAYER} SQM</small><div id="wl${K}"></div><button id="add${K}">+ Add ${K} tile code</button><p class="tg" id="wsum${K}"></p></div>`).join(''),false)+
+ box('📅 Date and kiln output',inp('date','Date','date','w')+inp('kiu','🔵 Upper kiln output (SQM)')+inp('kil','🟠 Lower kiln output (SQM)'),true)+
+ L.map(n=>box(`Line 0${n}<span id="e${n}"></span>`,sel('s'+n,'Tile size (cm)',SZ)+sel('c'+n,'Kiln channel',CHS)+inp('m'+n,'Pieces per minute')+inp('h'+n,'Run hours (day + night)')+inp('d'+n,'Day output (SQM)')+inp('n'+n,'Night output (SQM)')+DT.map((x,i)=>inp('x'+n+i,x+' (min)')).join('')+`<button class="w sec lc" data-n="${n}">Clear Line 0${n}</button>`,n==2,`<div class="bar"><i id="b${n}"></i></div><p class="tg" id="g${n}"></p>`,'ln'+n)).join('')+
+ box('📦 Closing WIP',inp('ptot','Total Pancon qty (all Pancons)')+inp('risk','Risk level (Pancons in WIP)')+CHS.map(K=>`<div class="w wb ${K=='Upper'?'up':'lo'}"><b>${ICON[K]} ${K} kiln</b> <small>Each row: tile code, layers per Pancon, number of Pancons (1 layer = ${LAYER} SQM)</small><div id="wl${K}"></div><button id="add${K}">+ Add ${K} tile code</button><p class="tg" id="wsum${K}"></p></div>`).join('')+'<button id="clrW" class="w sec">Clear all WIP rows</button>',false)+
  box('📝 Remarks',inp('mi','Major issues','area','w')+inp('at','Actions taken','area','w')+inp('pi','Pending issues','area','w'),false);
 const els=[...$('f').querySelectorAll('input,textarea,select')];
-const blank=k=>({c:'',l:'',q:'',k});
+const blank=k=>({c:'',l:'',q:'',n:'',k});
 let W=Array.isArray(d.w)&&d.w.length?d.w.map(r=>({...blank('Upper'),...r})):[blank('Upper'),blank('Lower')];
 els.forEach(e=>e.value=d[e.id]!=null?d[e.id]:'');
 if(!$('date').value)$('date').value=today();if(!$('risk').value)$('risk').value=RISK;
@@ -110,23 +114,23 @@ function calc(){
  const chans=CHS.map((nm,i)=>{const ls=lines.filter(l=>l.ch===nm),out=sum(ls,l=>l.out),kiln=num(i?'kil':'kiu');return{nm,lines:ls.map(l=>'0'+l.n).join(', ')||'-',kiln,out,eff:kiln?out/kiln*100:null}});
  const day=sum(lines,l=>l.day),night=sum(lines,l=>l.night),sorted=day+night,kiln=sum(chans,c=>c.kiln);
  const tl=lines.filter(l=>l.target),tT=sum(tl,l=>l.target);
- const rows=W.filter(r=>r.c||r.l||r.q).map(r=>{const l=+r.l||0,q=+r.q||0;return{k:r.k,c:r.c,l,q,tl:l*q,s:l*q*LAYER}}).sort((a,b)=>(a.k=='Lower')-(b.k=='Lower'));
+ const rows=W.filter(r=>r.c||r.l||r.q).map(r=>{const l=+r.l||0,q=+r.q||0;return{k:r.k,c:r.c,n:(r.n||'').trim(),l,q,tl:l*q,s:l*q*LAYER}}).sort((a,b)=>(a.k=='Lower')-(b.k=='Lower'));
  const A={};CHS.forEach(K=>{const rs=rows.filter(r=>r.k===K);A[K]={q:sum(rs,r=>r.q),l:sum(rs,r=>r.tl),s:sum(rs,r=>r.s)}});
- const pan=A.Upper.q+A.Lower.q,risk=num('risk')||RISK,level=pan>=risk?'bad':pan>=Math.ceil(risk*.8)?'warn':'ok';
+ const pan=A.Upper.q+A.Lower.q,ptot=num('ptot'),empty=ptot?Math.max(0,ptot-pan):null,risk=num('risk')||RISK,level=pan>=risk?'bad':pan>=Math.ceil(risk*.8)?'warn':'ok';
  return{date:val('date'),lines,chans,day,night,sorted,kiln,sortEff:kiln?sorted/kiln*100:null,lineEff:tT?sum(tl,l=>l.out)/tT*100:null,dtTot:sum(lines,l=>l.dtTot),
-  wip:{rows,A,pan,layers:A.Upper.l+A.Lower.l,sqm:A.Upper.s+A.Lower.s},risk,level,rem:[['Major issues',val('mi')],['Actions taken',val('at')],['Pending issues',val('pi')]]}}
+  wip:{rows,A,pan,ptot,empty,layers:A.Upper.l+A.Lower.l,sqm:A.Upper.s+A.Lower.s},risk,level,rem:[['Major issues',val('mi')],['Actions taken',val('at')],['Pending issues',val('pi')]]}}
 const ALERT={bad:'RISK LEVEL REACHED - kiln may have to stop',warn:'Pancons are high - nearing risk level'};
 
 /* ---------- WhatsApp message ---------- */
 function message(R){const W2=R.wip,al=R.level=='bad'?'\n🛑 *'+ALERT.bad+'*':R.level=='warn'?'\n⚠️ *'+ALERT.warn+'*':'';
- let m=`*DAILY SORTING REPORT*\nDate: ${R.date}\n\n📊 *SUMMARY*\nKiln output: ${sq(R.kiln)}\nSorted output: *${sq(R.sorted)}* (Day ${fmt(R.day)} | Night ${fmt(R.night)})\nSorting efficiency: *${pcnt(R.sortEff)}*\nLine efficiency: *${pcnt(R.lineEff)}*\nDowntime: ${fmt(R.dtTot)} min\nClosing WIP: *${pc(W2.pan)} | ${sq(W2.sqm)}*\nPancon level: *${fmt(W2.pan)} / ${fmt(R.risk)}*${al}\n\n🔥 *KILN CHANNELS*`;
+ let m=`*DAILY SORTING REPORT*\nDate: ${R.date}\n\n📊 *SUMMARY*\nKiln output: ${sq(R.kiln)}\nSorted output: *${sq(R.sorted)}* (Day ${fmt(R.day)} | Night ${fmt(R.night)})\nSorting efficiency: *${pcnt(R.sortEff)}*\nLine efficiency: *${pcnt(R.lineEff)}*\nDowntime: ${fmt(R.dtTot)} min\nClosing WIP: *${pc(W2.pan)} | ${sq(W2.sqm)}*\nPancons in WIP: *${fmt(W2.pan)} / ${fmt(R.risk)} (risk level)*${W2.ptot?`\nEmpty Pancons: *${fmt(W2.empty)}* (Total ${fmt(W2.ptot)})`:''}${al}\n\n🔥 *KILN CHANNELS*`;
  R.chans.forEach(c=>m+=`\n${ICON[c.nm]} *${c.nm}* (Line ${c.lines})\nKiln ${sq(c.kiln)} | Sorted ${sq(c.out)} | *${pcnt(c.eff)}*\nWIP ${pc(W2.A[c.nm].q)} | ${sq(W2.A[c.nm].s)}`);
  m+='\n\n🏭 *LINES*';
  R.lines.forEach(l=>m+=`\n*Line 0${l.n}* (${l.size} cm${l.ch?', '+l.ch:''}) - *${pcnt(l.eff)}*\nDay ${fmt(l.day)} | Night ${fmt(l.night)}\nTotal ${sq(l.out)} / Target ${l.target?sq(l.target):'-'}\n`);
  m+='\n⛔ *DOWNTIME (min)*';
  R.lines.forEach(l=>{const t=DT.map((x,i)=>l.dt[i]?`${x} ${fmt(l.dt[i])}`:'').filter(Boolean).join(', ');m+=`\nLine 0${l.n}: *${fmt(l.dtTot)}*${t?' ('+t+')':''}`});
  m+='\n\n📦 *CLOSING WIP*';
- CHS.forEach(K=>{m+=`\n${ICON[K]} *${K}* - ${pc(W2.A[K].q)} | ${fmt(W2.A[K].l)} layers | ${sq(W2.A[K].s)}`;W2.rows.filter(r=>r.k===K).forEach(r=>m+=`\n${r.c||'-'}: ${fmt(r.l)} layers x ${pc(r.q)} = ${sq(r.s)}`)});
+ CHS.forEach(K=>{m+=`\n${ICON[K]} *${K}* - ${pc(W2.A[K].q)} | ${fmt(W2.A[K].l)} layers | ${sq(W2.A[K].s)}`;W2.rows.filter(r=>r.k===K).forEach(r=>m+=`\n${r.c||'-'}: ${fmt(r.l)} layers x ${pc(r.q)} = ${sq(r.s)}${r.n?' - '+r.n:''}`)});
  m+=`\nTotal WIP: *${pc(W2.pan)} | ${fmt(W2.layers)} layers | ${sq(W2.sqm)}*\n\n📝 *REMARKS*`;
  R.rem.forEach(([k,t])=>m+=`\n${k}: ${t||'-'}`);return m}
 
@@ -138,17 +142,17 @@ function render(){
  CHS.forEach(K=>$('wsum'+K).textContent=`${pc(W2.A[K].q)} | ${fmt(W2.A[K].l)} layers | ${sq(W2.A[K].s)}`);
  const cards=[['🔥 Kiln output',sq(R.kiln)],['🏭 Sorted output',sq(R.sorted)],['📊 Sorting efficiency',pcnt(R.sortEff)],['📈 Line efficiency',pcnt(R.lineEff)],
   ...R.chans.map(c=>[ICON[c.nm]+' '+c.nm+' channel',pcnt(c.eff),`Kiln ${fmt(c.kiln)} | Sorted ${fmt(c.out)}`,c.nm=='Upper'?'up':'lo']),
-  ['⏱️ Downtime',fmt(R.dtTot)+' min'],['📦 Closing WIP',sq(W2.sqm),`${pc(W2.pan)} | ${fmt(W2.layers)} layers`,R.level=='ok'?'':R.level]];
+  ['⏱️ Downtime',fmt(R.dtTot)+' min'],['📦 Closing WIP',sq(W2.sqm),`${fmt(W2.layers)} layers`],['🚃 Pancons in WIP',fmt(W2.pan),`Risk level ${fmt(R.risk)}`,R.level=='ok'?'':R.level],['⬜ Empty Pancons',W2.ptot?fmt(W2.empty):'-',W2.ptot?`of ${fmt(W2.ptot)} total`:'Enter total Pancon qty']];
  $('kp').innerHTML=cards.map(c=>`<div class="${c[3]||''}">${c[0]}<b>${c[1]}</b>${c[2]?`<span>${c[2]}</span>`:''}</div>`).join('');
  const u=W2.pan/R.risk*100,left=R.risk-W2.pan;
  $('wg').className='wg '+R.level;
- $('wg').innerHTML=`🚃 <b>${fmt(W2.pan)}</b> / ${fmt(R.risk)} Pancons<div class="bar"><i style="width:${Math.min(u,100)}%"></i></div><small>Upper ${fmt(W2.A.Upper.q)} | Lower ${fmt(W2.A.Lower.q)} · Risk level ${fmt(R.risk)} · ${left>=0?'Left '+fmt(left):'Over by '+fmt(-left)}</small>${R.level=='ok'?'':`<p>${R.level=='bad'?'🛑':'⚠️'} ${ALERT[R.level]}</p>`}`;
+ $('wg').innerHTML=`🚃 <b>${fmt(W2.pan)}</b> / ${fmt(R.risk)} Pancons<div class="bar"><i style="width:${Math.min(u,100)}%"></i></div><small>Upper ${fmt(W2.A.Upper.q)} | Lower ${fmt(W2.A.Lower.q)} · Risk level ${fmt(R.risk)} · ${left>0?fmt(left)+' to go':'Reached'}</small><small><b style="font-size:16px">Empty Pancons: ${W2.ptot?fmt(W2.empty)+' of '+fmt(W2.ptot)+' total':'-'}</b>${W2.ptot&&W2.pan>W2.ptot?' · WIP is more than the total, please check':''}${W2.ptot?'':' · enter Total Pancon qty in Closing WIP'}</small>${R.level=='ok'?'':`<p>${R.level=='bad'?'🛑':'⚠️'} ${ALERT[R.level]}</p>`}`;
  $('p').textContent=message(R);$('wa').href='https://wa.me/?text='+encodeURIComponent($('p').textContent);
 }
 function rows(){CHS.forEach(K=>{const bx=$('wl'+K);bx.textContent='';W.forEach((r,i)=>{if(r.k!==K)return;const e=document.createElement('div');e.className='wr';
- e.innerHTML='<input placeholder="Tile code" aria-label="Tile code"><input type="number" inputmode="decimal" step="any" min="0" placeholder="Layers" aria-label="Layers per Pancon"><input type="number" inputmode="decimal" step="any" min="0" placeholder="Pancons" aria-label="Pancon quantity"><span></span><button aria-label="Remove row">✕</button>';
- const[c,l,q,t,x]=e.children,sm=()=>t.textContent='= '+fmt((+r.l||0)*(+r.q||0)*LAYER)+' SQM';
- c.value=r.c;l.value=r.l;q.value=r.q;sm();c.oninput=()=>r.c=c.value;l.oninput=()=>{r.l=l.value;sm()};q.oninput=()=>{r.q=q.value;sm()};
+ e.innerHTML='<input placeholder="Tile code" aria-label="Tile code"><input type="number" inputmode="decimal" step="any" min="0" placeholder="Layers" aria-label="Layers per Pancon"><input type="number" inputmode="decimal" step="any" min="0" placeholder="Pancons" aria-label="Pancon quantity"><span></span><button aria-label="Remove row">✕</button><input placeholder="Remarks for this code (optional)" aria-label="Remarks for this tile code">';
+ const[c,l,q,t,x,n]=e.children,sm=()=>t.textContent='= '+fmt((+r.l||0)*(+r.q||0)*LAYER)+' SQM';
+ c.value=r.c;l.value=r.l;q.value=r.q;n.value=r.n||'';sm();n.oninput=()=>r.n=n.value;c.oninput=()=>r.c=c.value;l.oninput=()=>{r.l=l.value;sm()};q.oninput=()=>{r.q=q.value;sm()};
  x.onclick=()=>{W.splice(i,1);rows();render();save();snap()};bx.append(e)})})}
 const state=()=>{const o={};els.forEach(e=>o[e.id]=e.value);o.w=W;return JSON.stringify(o)};
 function save(){try{localStorage.setItem(KEY,state())}catch(e){}}
@@ -162,8 +166,10 @@ function go(k){if(tm)snap();const n=I+k;if(n<0||n>=H.length)return;I=n;restore(H
 $('f').addEventListener('input',()=>{render();save();clearTimeout(tm);tm=setTimeout(snap,500);btn()});
 $('f').addEventListener('change',()=>{render();save();clearTimeout(tm);tm=setTimeout(snap,500);btn()});
 $('un').onclick=()=>go(-1);$('re').onclick=()=>go(1);
+$('f').addEventListener('click',e=>{const b=e.target.closest('.lc');if(!b)return;const n=b.dataset.n;['s','c','m','h','d','n'].forEach(p=>$(p+n).value='');DT.forEach((_,i)=>$('x'+n+i).value='');render();save();snap();$('st').textContent='Line 0'+n+' cleared.'});
+$('clrW').onclick=()=>{W=[blank('Upper'),blank('Lower')];rows();render();save();snap();$('st').textContent='WIP rows cleared.'};
 CHS.forEach(K=>$('add'+K).onclick=()=>{W.push(blank(K));rows();render();save();snap()});
-$('clr').onclick=()=>{if(tm)snap();const rk=$('risk').value;els.forEach(e=>e.value='');$('risk').value=rk||RISK;$('date').value=today();W=[blank('Upper'),blank('Lower')];rows();render();save();snap();$('st').textContent='Everything cleared (the Pancon risk level is kept). Tap Undo to bring it back.'};
+$('clr').onclick=()=>{if(tm)snap();const rk=$('risk').value,pt=$('ptot').value;els.forEach(e=>e.value='');$('risk').value=rk||RISK;$('ptot').value=pt;$('date').value=today();W=[blank('Upper'),blank('Lower')];rows();render();save();snap();$('st').textContent='Everything cleared (Total Pancon qty and risk level are kept). Tap Undo to bring it back.'};
 
 /* ---------- copy ---------- */
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('p').textContent);$('st').textContent='Message copied ✓'}catch(e){getSelection().selectAllChildren($('p'));$('st').textContent='Message selected - use Copy from your browser menu.'}};
@@ -188,14 +194,16 @@ $('pdf').onclick=()=>{try{$('st').textContent='Creating PDF...';render();const R
  const f2=x=>fmt(x),W2=R2.wip,col=R2.level=='bad'?'#c0392b':R2.level=='warn'?'#d68910':G;
  fresh();box(0,0,1240,150,G);tx('Daily Sorting Performance Report',60,72,42,'#fff','bold');tx('Date: '+R2.date,60,120,26,'#fff');y=180;
  [['Kiln output',sq(R2.kiln)],['Sorted output',sq(R2.sorted)],['Sorting efficiency',pcnt(R2.sortEff)],['Line efficiency',pcnt(R2.lineEff)],['Downtime',f2(R2.dtTot)+' min'],['Closing WIP ('+pc(W2.pan)+')',sq(W2.sqm)]].forEach(([k,v],i)=>{const x=60+(i%3)*380,yy=y+Math.floor(i/3)*135;box(x,yy,360,120,'#eef3f2');box(x,yy,8,120,G);tx(k,x+26,yy+40,22);tx(v,x+26,yy+92,v.length>12?30:36,G,'bold')});y+=270;
- need(110);box(60,y,1120,76,'#eef3f2');box(60,y,8,76,col);tx(`Pancons: ${f2(W2.pan)} / ${f2(R2.risk)} (risk level)  |  Upper ${f2(W2.A.Upper.q)}  Lower ${f2(W2.A.Lower.q)}`,86,y+32,22,K,'bold');
- if(R2.level!='ok')tx(R2.level=='bad'?'RISK LEVEL REACHED':'Pancons are high',1160,y+32,22,col,'bold','right');
- box(86,y+46,1074,16,'#e3eae9');box(86,y+46,1074*Math.min(W2.pan/R2.risk,1),16,col);y+=100;
+ need(130);box(60,y,1120,100,'#eef3f2');box(60,y,8,100,col);tx(`Pancons in WIP: ${f2(W2.pan)} / ${f2(R2.risk)} (risk level)`,86,y+32,24,K,'bold');
+ tx(`Upper ${f2(W2.A.Upper.q)}  |  Lower ${f2(W2.A.Lower.q)}  |  Empty Pancons: ${W2.ptot?f2(W2.empty)+' of '+f2(W2.ptot)+' total':'-'}`,86,y+62,21,K);
+ if(R2.level!='ok')tx(R2.level=='bad'?'RISK LEVEL REACHED':'Pancons are high',1160,y+32,24,col,'bold','right');
+ box(86,y+74,1074,16,'#e3eae9');box(86,y+74,1074*Math.min(W2.pan/R2.risk,1),16,col);y+=124;
  head('Kiln channels (SQM)');table(['Channel','Lines','Kiln','Sorted','Efficiency'],[200,260,220,220,220],[...R2.chans.map(c=>[{t:c.nm,c:CC[c.nm]},c.lines,f2(c.kiln),f2(c.out),pcnt(c.eff)]),['Total','',f2(R2.kiln),f2(R2.sorted),pcnt(R2.sortEff)]]);
  head('Line efficiency');R2.lines.forEach(l=>{need(46);tx('Line 0'+l.n,60,y+28,22);box(190,y+6,860,30,'#e3eae9');box(190,y+6,860*Math.min(l.eff||0,100)/100,30,l.ch?CC[l.ch]:G);tx(pcnt(l.eff),1180,y+30,22,K,'bold','right');y+=46});
  head('Production (SQM)');table(['Line','Size (cm)','Target','Day','Night','Total'],[180,180,190,190,190,190],[...R2.lines.map(l=>['Line 0'+l.n,l.size,l.target?f2(l.target):'-',f2(l.day),f2(l.night),f2(l.out)]),['Total','','',f2(R2.day),f2(R2.night),f2(R2.sorted)]]);
  head('Downtime (minutes)');table(['Line',...DT,'Total'],[180,188,188,188,188,188],R2.lines.map(l=>['Line 0'+l.n,...l.dt.map(f2),f2(l.dtTot)]));
  head('Closing WIP');table(['Kiln','Tile code','Layers','Pancons','Total layers','SQM'],[150,260,150,150,190,220],[...W2.rows.map(r=>[{t:r.k,c:CC[r.k]},r.c||'-',f2(r.l),f2(r.q),f2(r.tl),f2(r.s)]),...CHS.map(K=>[{t:K,c:CC[K]},'Subtotal','',f2(W2.A[K].q),f2(W2.A[K].l),f2(W2.A[K].s)]),['Total','','',f2(W2.pan),f2(W2.layers),f2(W2.sqm)]]);
+ const nr=W2.rows.filter(r=>r.n);if(nr.length){y+=14;need(60);tx('Remarks by tile code',60,y+26,24,G,'bold');y+=44;nr.forEach(r=>{g.font='22px system-ui,sans-serif';let cur='';const out=[];(`${r.c||'-'} (${r.k}): ${r.n}`).split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>1100){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);out.forEach(l=>{need(32);tx(l,60,y+24);y+=32});y+=6})}
  head('Remarks');R2.rem.forEach(([k,t])=>{need(80);tx(k,60,y+28,22,G,'bold');y+=38;g.font='22px system-ui,sans-serif';let cur='';const out=[];(t||'-').split('\n').forEach(par=>{par.split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>1100){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);cur=''});out.forEach(l=>{need(32);tx(l,60,y+24);y+=32});y+=12});
  flush();
  const name=`sorting-report-${R2.date||today()}.pdf`,blob=doc.output('blob');
