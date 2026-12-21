@@ -12,7 +12,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-ap
 main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
 /* layout: one column on phones, two columns on desktop */
 .layout{display:flex;flex-direction:column}.left,.right{display:contents}
-#dchk{order:2}#dchk button{margin:6px 0}#cchk button{margin:6px 0}.rd{font-size:17px;font-weight:700;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}.rd.far{border:2px solid var(--warn);color:var(--warn)}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
+#dchk{order:2}#dchk button{margin:6px 0}#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;max-width:92vw;padding:12px 16px;border-radius:10px;background:#17262b;color:#fff;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}#toast.show{display:block}#toast.ok{background:#0f6e5c}#toast.bad{background:#c0392b}
+#cchk button{margin:6px 0}.rd{font-size:17px;font-weight:700;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}.rd.far{border:2px solid var(--warn);color:var(--warn)}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
 @media(min-width:960px){
  .layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;align-items:start}
  .left,.right{display:block}#dash,.tools,#f,#out,#hist{order:0}
@@ -70,7 +71,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
 #pv img{width:100%;margin:6px 0;border:1px solid var(--line);border-radius:4px}
 @media(max-width:600px){.tbl{font-size:12px}.tbl th,.tbl td{padding:6px 4px}.mini{padding:4px 6px}summary{font-size:17px}.g{gap:12px}input,select{height:48px}.wr input,.wr button{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body><main>
+</style></head><body><div id="toast" role="status"></div><main>
 <header class="top"><img id="logo" alt="Macktiles Lanka logo"><div><h1>Daily Sorting Report</h1><small>Macktiles Lanka</small></div><a class="nav" href="sorting-summary.html">📈 Summary</a></header>
 <div class="layout">
  <div class="left">
@@ -501,6 +502,7 @@ const SZ=['30x30','30x60','40x40','60x60','60x120','20x120','80x80'],LAYER=5.76,
 const ICON={Upper:'🔵',Lower:'🟠'},CC={Upper:'#1f6fb2',Lower:'#c4741a'};
 let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const today=()=>{const t=new Date();return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function toast(msg,kind,ms=5000){const e=document.getElementById('toast');clearTimeout(toast.t);if(!msg){e.className='';return}e.textContent=msg;e.className='show '+(kind||'');if(ms)toast.t=setTimeout(()=>e.className='',ms)}
 const nice=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const ago=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:00'))/864e5);
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),fmt=x=>+(+x).toFixed(2),sq=x=>fmt(x)+' SQM';
@@ -648,7 +650,12 @@ async function sendSheet(rec,leaving){if(!GURL)return{ok:false,msg:''};const s=r
 $('sv').onclick=()=>autoSave();
 async function sendDelete(date){if(!GURL)return{ok:true,msg:''};try{const r=await fetch(GURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',date}),redirect:'follow'}),tx=(await r.text()).trim();return tx==='ok'?{ok:true,msg:''}:{ok:false,msg:'the Google script replied: '+(tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,120)||'nothing')+'. Update the Apps Script to the newest code (New version).'}}catch(e){return{ok:false,msg:'could not reach Google. Check the link and your internet.'}}}
 $('del').onclick=()=>{const d=$('date').value;if(!d){$('as').textContent='Choose the date first.';return}
- askBox(`<b>Delete the saved report for ${nice(d)}?</b><br><small>This removes that date from the Google Sheet and from this device. What is on the screen stays, so you can save it again under the right date.</small>`,[['🗑 Yes, delete it','',async()=>{const all=loadDays();delete all[d];putDays(all);if(confirmedDate===d)confirmedDate='';$('as').textContent='Deleting '+d+'...';const g=await sendDelete(d);$('as').textContent=g.ok?'✓ Deleted the saved report for '+d+(GURL?' from the Google Sheet.':' from this device.')+' The data on the screen is still here.':'⚠️ Deleted on this device, but Google Sheet: '+g.msg}],['Cancel','sec',()=>{}]])};
+ askBox(`<b>Delete the saved report for ${nice(d)}?</b><br><small>This removes that date from the Google Sheet and from this device. What is on the screen stays, so you can save it again under the right date.</small>`,[['🗑 Yes, delete it','',async()=>{const all=loadDays();delete all[d];putDays(all);if(confirmedDate===d)confirmedDate='';toast('⏳ Deleting '+d+'...','',0);$('as').textContent='Deleting '+d+'...';
+  const g=await sendDelete(d);let still=false;
+  if(g.ok&&GURL){try{const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'t='+Date.now(),{redirect:'follow'}),o=await r.json();still=Array.isArray(o)&&o.some(x=>x&&x.date===d)}catch(e){}}
+  if(!g.ok){$('as').textContent='⚠️ '+g.msg;toast('⚠️ Could not delete from the Google Sheet: '+g.msg,'bad',9000)}
+  else if(still){$('as').textContent='⚠️ The Sheet still has '+d;toast('⚠️ The Google Sheet still has '+d+'. Your Apps Script is the old version. Update it: Deploy > Manage deployments > Edit > New version > Deploy.','bad',12000)}
+  else{$('as').textContent='✓ Deleted '+d+'. The data on the screen is still here.';toast('✓ Deleted '+nice(d)+(GURL?' from the Google Sheet':''),'ok',6000)}}],['Cancel','sec',()=>{}]])};
 /* ---------- auto save (device + Google Sheet), one record per date ---------- */
 let asT=0;
 const meaningful=r=>{const s=r.s;return s.kiln>0||s.sorted>0||s.dtTot>0||s.pan>0||s.sqm>0||/"(mi|at|pi)":"[^"]/.test(r.state)};
@@ -659,22 +666,25 @@ async function autoSave(leaving){clearTimeout(asT);asT=0;if(holdAuto){await date
  if(!ok){$('as').textContent='⚠️ Could not save here (browser storage is blocked). Open the GitHub link or the offline file.';return}
  const g=await sendSheet(rec,leaving);
  if(g.ok===true){const a2=loadDays();if(a2[rec.date]){delete a2[rec.date].pending;putDays(a2)}}
- $('as').textContent=`✓ Saved ${rec.date} at ${tm2}`+(GURL?(g.ok===true?' · saved in Google Sheet ✓':g.ok===null?' · '+g.msg:' · ⚠️ Google Sheet: '+g.msg):' · this device only (add the Google Sheet link above to save online)')}
+ const sm=`✓ Saved ${rec.date} at ${tm2}`+(GURL?(g.ok===true?' · saved in Google Sheet ✓':g.ok===null?' · '+g.msg:' · ⚠️ Google Sheet: '+g.msg):' · this device only (add the Google Sheet link above to save online)');$('as').textContent=sm;toast(g.ok===false&&GURL?'⚠️ Saved on this device, but NOT in the Google Sheet':'✓ Saved '+nice(rec.date)+(GURL?(g.ok===true?' in the Google Sheet':' (sent, not confirmed)'):' on this device'),g.ok===false&&GURL?'bad':'ok',g.ok===false&&GURL?9000:5000)}
 ['wa','cp','pdf'].forEach(id=>$(id).addEventListener('click',()=>autoSave(id==='wa')));
 /* ---------- choosing another date: load what is saved for it, or ask ---------- */
+async function fetchDay(date){if(!GURL)return loadDays()[date]||null;try{const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'date='+encodeURIComponent(date),{redirect:'follow'}),o=await r.json();if(!Array.isArray(o))return loadDays()[date]||null;const all=loadDays();let rec=null;o.forEach(x=>{if(x&&x.date===date&&x.s&&x.state)rec=x});
+ if(rec){if(!(all[date]&&all[date].pending&&(all[date].ts||0)>(rec.ts||0)))all[date]=rec}else if(all[date]&&!all[date].pending)delete all[date];putDays(all);return all[date]||null}catch(e){return loadDays()[date]||null}}
 async function fetchRemote(){if(!GURL)return false;try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();if(!Array.isArray(o))return false;const old=loadDays(),all={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state)all[x.date]=x});Object.keys(old).forEach(k=>{if(old[k].pending&&(!all[k]||(old[k].ts||0)>(all[k].ts||0)))all[k]=old[k]});putDays(all);return true}catch(e){return false}}
 function fillRec(rec){if(tm)snap();restore(rec.state);snap();confirmedDate=rec.date}
 let dateCheck=Promise.resolve();
 $('date').addEventListener('change',()=>{dateCheck=(async()=>{const nd=$('date').value;if(!nd||nd===prevDate)return;
  holdAuto=true;clearTimeout(asT);asT=0;$('as').textContent='Checking saved data for '+nd+'...';
- await fetchRemote();const rec=loadDays()[nd],cur=meaningful(dayRecord()),box=$('dchk');
+ let rec=loadDays()[nd];if(GURL){if(rec)fetchDay(nd);else{toast('⏳ Looking for saved data for '+nd+'...','',0);rec=await fetchDay(nd);toast('')}}
+ const cur=meaningful(dayRecord()),box=$('dchk');
  if(!rec){holdAuto=false;prevDate=nd;box.hidden=true;$('as').textContent='';return}
- if(!cur){fillRec(rec);holdAuto=false;box.hidden=true;$('as').textContent='Loaded the saved data for '+nd+' ✓';return}
+ if(!cur){fillRec(rec);holdAuto=false;box.hidden=true;($('as').textContent='Loaded the saved data for '+nd+' ✓',toast('✓ Loaded the saved data for '+nice(nd),'ok',3500));return}
  const s=rec.s;box.hidden=false;
  box.innerHTML=`<b>Data is already saved for ${nd}</b><br>Kiln ${fmt(s.kiln)} SQM · Sorted ${fmt(s.sorted)} SQM · ${pc(s.pan)}<br><small>Saving is paused. What do you want to do?</small><button id="dl">Load the saved data for ${nd}</button><button id="dr" class="sec">Replace it with what is on the screen</button><button id="db" class="sec">Go back to ${prevDate}</button>`;
  $('as').textContent='';
- $('dl').onclick=()=>{fillRec(rec);holdAuto=false;box.hidden=true;$('as').textContent='Loaded the saved data for '+nd+' ✓'};
+ $('dl').onclick=()=>{fillRec(rec);holdAuto=false;box.hidden=true;($('as').textContent='Loaded the saved data for '+nd+' ✓',toast('✓ Loaded the saved data for '+nice(nd),'ok',3500))};
  $('dr').onclick=()=>{holdAuto=false;prevDate=nd;confirmedDate=nd;box.hidden=true;autoSave()};
  $('db').onclick=()=>{$('date').value=prevDate;holdAuto=false;box.hidden=true;render();save()}})()});
-rows();render();snap();prevDate=$('date').value;
+rows();render();snap();prevDate=$('date').value;if(GURL)fetchRemote();
 </script></body></html>
