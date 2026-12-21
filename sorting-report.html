@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-ap
 main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
 /* layout: one column on phones, two columns on desktop */
 .layout{display:flex;flex-direction:column}.left,.right{display:contents}
-#dchk{order:2}#dchk button{margin:6px 0}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
+#dchk{order:2}#dchk button{margin:6px 0}#cchk button{margin:6px 0}.rd{font-size:17px;font-weight:700;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}.rd.far{border:2px solid var(--warn);color:var(--warn)}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
 @media(min-width:960px){
  .layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;align-items:start}
  .left,.right{display:block}#dash,.tools,#f,#out,#hist{order:0}
@@ -81,8 +81,11 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
  <div class="right">
   <div id="dash"><div class="kp" id="kp"></div><div id="wg" class="wg"></div></div>
   <div id="out">
+   <p id="rd" class="rd"></p>
+   <div id="cchk" class="wg warn" hidden></div>
    <pre id="p"></pre>
    <button id="sv" class="fill">💾 Save to Google Sheet</button>
+   <button id="del" class="sec">🗑 Delete the saved report for this date</button>
    <a class="btn" id="wa" target="_blank" rel="noopener">💬 Send to WhatsApp</a>
    <button id="cp">📄 Copy message</button>
    <button id="pdf">📕 Create PDF report</button>
@@ -498,6 +501,8 @@ const SZ=['30x30','30x60','40x40','60x60','60x120','20x120','80x80'],LAYER=5.76,
 const ICON={Upper:'🔵',Lower:'🟠'},CC={Upper:'#1f6fb2',Lower:'#c4741a'};
 let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const today=()=>{const t=new Date();return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const nice=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const ago=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:00'))/864e5);
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),fmt=x=>+(+x).toFixed(2),sq=x=>fmt(x)+' SQM';
 const pc=n=>fmt(n)+(n===1?' Pancon':' Pancons'),pcnt=x=>x==null?'-':x.toFixed(1)+'%';
 const inp=(id,l,type='number',cls='')=>`<label class="${cls}">${l}${type=='area'?`<textarea id="${id}"></textarea>`:`<input id="${id}" type="${type}" ${type=='number'?'inputmode="decimal" step="any" min="0"':''}>`}</label>`;
@@ -555,6 +560,7 @@ function render(){
  const u=W2.pan/R.risk*100,left=R.risk-W2.pan;
  $('wg').className='wg '+R.level;
  $('wg').innerHTML=`🚃 <b>${fmt(W2.pan)}</b> / ${fmt(R.risk)} Pancons<div class="bar"><i style="width:${Math.min(u,100)}%"></i></div><small>Upper ${fmt(W2.A.Upper.q)} | Lower ${fmt(W2.A.Lower.q)} · Risk level ${fmt(R.risk)} · ${left>0?fmt(left)+' to go':'Reached'}</small><small><b style="font-size:16px">Empty Pancons: ${W2.ptot?fmt(W2.empty)+' of '+fmt(W2.ptot)+' total':'-'}</b>${W2.ptot&&W2.pan>W2.ptot?' · WIP is more than the total, please check':''}${W2.ptot?'':' · enter Total Pancon qty in Closing WIP'}</small>${R.level=='ok'?'':`<p>${R.level=='bad'?'🛑':'⚠️'} ${ALERT[R.level]}</p>`}`;
+ if(R.date){const a=ago(R.date);$('rd').textContent='📅 Report date: '+nice(R.date)+' ('+(a===0?'today':a===1?'yesterday':a>0?a+(a==1?' day':' days')+' ago':(-a)+((-a)==1?' day':' days')+' ahead')+')';$('rd').className='rd'+(a===0||a===1?'':' far')}else{$('rd').textContent='📅 Choose the report date';$('rd').className='rd far'}
  $('p').textContent=message(R);$('wa').href='https://wa.me/?text='+encodeURIComponent($('p').textContent);
 }
 function rows(){CHS.forEach(K=>{const bx=$('wl'+K);bx.textContent='';W.forEach((r,i)=>{if(r.k!==K)return;const e=document.createElement('div');e.className='wr';
@@ -566,7 +572,8 @@ const state=()=>{const o={};els.forEach(e=>o[e.id]=e.value);o.w=W;return JSON.st
 function save(){try{localStorage.setItem(KEY,JSON.stringify({risk:$('risk').value,ptot:$('ptot').value,exec:$('exec').value}))}catch(e){}}
 
 /* ---------- undo / redo / clear ---------- */
-let H=[],I=-1,tm=0,holdAuto=false,prevDate='';
+let H=[],I=-1,tm=0,holdAuto=false,prevDate='',confirmedDate='';
+function askBox(html,btns){const b=$('cchk');b.innerHTML=html;btns.forEach(([label,cls,fn])=>{const x=document.createElement('button');x.textContent=label;if(cls)x.className=cls;x.onclick=()=>{b.hidden=true;fn()};b.append(x)});b.hidden=false;b.scrollIntoView({block:'center',behavior:'smooth'})}
 const btn=()=>{$('un').disabled=I<=0&&!tm;$('re').disabled=I>=H.length-1};
 function snap(){clearTimeout(tm);tm=0;const j=state();if(j!==H[I]){H=H.slice(0,I+1);H.push(j);if(H.length>80)H.shift();I=H.length-1}btn()}
 function restore(j){const o=JSON.parse(j);els.forEach(e=>e.value=o[e.id]!=null?o[e.id]:'');W=o.w.map(r=>({...blank('Upper'),...r}));prevDate=$('date').value;rows();render();save()}
@@ -639,18 +646,24 @@ async function sendSheet(rec,leaving){if(!GURL)return{ok:false,msg:''};const s=r
    return{ok:false,msg:'the Google script replied: '+(tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,140)||'nothing')+'. Check the Apps Script deployment (Who has access: Anyone) and that the script was created from the Sheet (Extensions > Apps Script).'}}catch(e){}}
  try{await fetch(GURL,{method:'POST',mode:'no-cors',keepalive:true,headers:hd,body});return{ok:null,msg:'sent, but this browser cannot confirm it. Check the Daily tab in your Sheet.'}}catch(e){return{ok:false,msg:'could not reach Google. Check the link and your internet.'}}}
 $('sv').onclick=()=>autoSave();
+async function sendDelete(date){if(!GURL)return{ok:true,msg:''};try{const r=await fetch(GURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',date}),redirect:'follow'}),tx=(await r.text()).trim();return tx==='ok'?{ok:true,msg:''}:{ok:false,msg:'the Google script replied: '+(tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,120)||'nothing')+'. Update the Apps Script to the newest code (New version).'}}catch(e){return{ok:false,msg:'could not reach Google. Check the link and your internet.'}}}
+$('del').onclick=()=>{const d=$('date').value;if(!d){$('as').textContent='Choose the date first.';return}
+ askBox(`<b>Delete the saved report for ${nice(d)}?</b><br><small>This removes that date from the Google Sheet and from this device. What is on the screen stays, so you can save it again under the right date.</small>`,[['🗑 Yes, delete it','',async()=>{const all=loadDays();delete all[d];putDays(all);if(confirmedDate===d)confirmedDate='';$('as').textContent='Deleting '+d+'...';const g=await sendDelete(d);$('as').textContent=g.ok?'✓ Deleted the saved report for '+d+(GURL?' from the Google Sheet.':' from this device.')+' The data on the screen is still here.':'⚠️ Deleted on this device, but Google Sheet: '+g.msg}],['Cancel','sec',()=>{}]])};
 /* ---------- auto save (device + Google Sheet), one record per date ---------- */
 let asT=0;
 const meaningful=r=>{const s=r.s;return s.kiln>0||s.sorted>0||s.dtTot>0||s.pan>0||s.sqm>0||/"(mi|at|pi)":"[^"]/.test(r.state)};
-async function autoSave(leaving){clearTimeout(asT);asT=0;if(holdAuto){await dateCheck;if(holdAuto){$('as').textContent='Choose an option in the yellow box first, then save.';return}}const rec=dayRecord();if(!rec.date||!meaningful(rec)){$('as').textContent='Nothing to save yet. Enter some data first.';return}
+async function autoSave(leaving){clearTimeout(asT);asT=0;if(holdAuto){await dateCheck;if(holdAuto){$('as').textContent='Choose an option in the yellow box first, then save.';$('dchk').scrollIntoView({block:'center',behavior:'smooth'});return}}const rec=dayRecord();if(!rec.date||!meaningful(rec)){$('as').textContent='Nothing to save yet. Enter some data first.';return}
+ if(rec.date!==confirmedDate){askBox(`<b>Is this the right report date?</b><br>${nice(rec.date)}<br><small>Saving puts this report in the Google Sheet under that date.</small>`,[['✓ Yes, save it for this date','',()=>{confirmedDate=rec.date;autoSave(leaving)}],['Change the date','sec',()=>{$('date').scrollIntoView({block:'center'});$('date').focus()}]]);return}
+ rec.pending=true;
  const all=loadDays();all[rec.date]=rec;const ok=putDays(all),tm2=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
  if(!ok){$('as').textContent='⚠️ Could not save here (browser storage is blocked). Open the GitHub link or the offline file.';return}
  const g=await sendSheet(rec,leaving);
+ if(g.ok===true){const a2=loadDays();if(a2[rec.date]){delete a2[rec.date].pending;putDays(a2)}}
  $('as').textContent=`✓ Saved ${rec.date} at ${tm2}`+(GURL?(g.ok===true?' · saved in Google Sheet ✓':g.ok===null?' · '+g.msg:' · ⚠️ Google Sheet: '+g.msg):' · this device only (add the Google Sheet link above to save online)')}
 ['wa','cp','pdf'].forEach(id=>$(id).addEventListener('click',()=>autoSave(id==='wa')));
 /* ---------- choosing another date: load what is saved for it, or ask ---------- */
-async function fetchRemote(){if(!GURL)return false;try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json(),all=loadDays();(Array.isArray(o)?o:[]).forEach(x=>{if(x&&x.date&&x.s&&x.state&&(!all[x.date]||(x.ts||0)>=(all[x.date].ts||0)))all[x.date]=x});putDays(all);return true}catch(e){return false}}
-function fillRec(rec){if(tm)snap();restore(rec.state);snap()}
+async function fetchRemote(){if(!GURL)return false;try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();if(!Array.isArray(o))return false;const old=loadDays(),all={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state)all[x.date]=x});Object.keys(old).forEach(k=>{if(old[k].pending&&(!all[k]||(old[k].ts||0)>(all[k].ts||0)))all[k]=old[k]});putDays(all);return true}catch(e){return false}}
+function fillRec(rec){if(tm)snap();restore(rec.state);snap();confirmedDate=rec.date}
 let dateCheck=Promise.resolve();
 $('date').addEventListener('change',()=>{dateCheck=(async()=>{const nd=$('date').value;if(!nd||nd===prevDate)return;
  holdAuto=true;clearTimeout(asT);asT=0;$('as').textContent='Checking saved data for '+nd+'...';
@@ -661,7 +674,7 @@ $('date').addEventListener('change',()=>{dateCheck=(async()=>{const nd=$('date')
  box.innerHTML=`<b>Data is already saved for ${nd}</b><br>Kiln ${fmt(s.kiln)} SQM · Sorted ${fmt(s.sorted)} SQM · ${pc(s.pan)}<br><small>Saving is paused. What do you want to do?</small><button id="dl">Load the saved data for ${nd}</button><button id="dr" class="sec">Replace it with what is on the screen</button><button id="db" class="sec">Go back to ${prevDate}</button>`;
  $('as').textContent='';
  $('dl').onclick=()=>{fillRec(rec);holdAuto=false;box.hidden=true;$('as').textContent='Loaded the saved data for '+nd+' ✓'};
- $('dr').onclick=()=>{holdAuto=false;prevDate=nd;box.hidden=true;autoSave()};
+ $('dr').onclick=()=>{holdAuto=false;prevDate=nd;confirmedDate=nd;box.hidden=true;autoSave()};
  $('db').onclick=()=>{$('date').value=prevDate;holdAuto=false;box.hidden=true;render();save()}})()});
 rows();render();snap();prevDate=$('date').value;
 </script></body></html>
