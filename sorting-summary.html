@@ -12,7 +12,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-ap
 main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
 /* layout: one column on phones, two columns on desktop */
 .layout{display:flex;flex-direction:column}.left,.right{display:contents}
-#dchk{order:2}#dchk button{margin:6px 0}#cchk button{margin:6px 0}.rd{font-size:17px;font-weight:700;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}.rd.far{border:2px solid var(--warn);color:var(--warn)}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
+#dchk{order:2}#dchk button{margin:6px 0}#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;max-width:92vw;padding:12px 16px;border-radius:10px;background:#17262b;color:#fff;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}#toast.show{display:block}#toast.ok{background:#0f6e5c}#toast.bad{background:#c0392b}
+#cchk button{margin:6px 0}.rd{font-size:17px;font-weight:700;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}.rd.far{border:2px solid var(--warn);color:var(--warn)}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
 @media(min-width:960px){
  .layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;align-items:start}
  .left,.right{display:block}#dash,.tools,#f,#out,#hist{order:0}
@@ -72,10 +73,11 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.fill{background:var(--acc);color:var(--on)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;max-width:92vw;padding:12px 16px;border-radius:10px;background:#17262b;color:#fff;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}#toast.show{display:block}#toast.ok{background:#0f6e5c}#toast.bad{background:#c0392b}
 main{max-width:980px}.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 200px}
 .dsec{margin-top:14px}.dsec h2{font-size:18px;margin:14px 0 6px}.note{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0;font-size:14px}
 .lvl-bad{color:var(--bad);font-weight:700}.lvl-warn{color:var(--warn);font-weight:700}
-</style></head><body><main>
+</style></head><body><div id="toast" role="status"></div><main>
 <header class="top"><img id="logo" alt="Macktiles Lanka logo"><div><h1>Sorting Summary</h1><small>Macktiles Lanka · view only</small></div><a class="nav" href="sorting-report.html">✏️ Enter report</a></header>
 <details id="src" open><summary>☁️ Google Sheet</summary>
  <div class="g"><label class="w">Google Sheet link (Web app URL)<input type="url" id="gsu" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label></div>
@@ -499,16 +501,18 @@ let days={};try{days=JSON.parse(localStorage.getItem(CKEY))||{}}catch(e){}
 let GURL=new URLSearchParams(location.search).get('sheet')||'';try{GURL=GURL||localStorage.getItem(UKEY)||''}catch(e){}GURL=MASTER_URL||GURL;$('src').hidden=!!MASTER_URL;
 $('gsu').value=GURL;$('gsu').oninput=()=>{GURL=$('gsu').value.trim();try{localStorage.setItem(UKEY,GURL)}catch(e){}};
 const say=m=>$('st').textContent=m;
+function toast(msg,kind,ms=5000){const e=$('toast');clearTimeout(toast.t);if(!msg){e.className='';return}e.textContent=msg;e.className='show '+(kind||'');if(ms)toast.t=setTimeout(()=>e.className='',ms)}
 function monthStats(ym){
  const recs=Object.values(days).filter(r=>r.date&&r.date.startsWith(ym)).sort((a,b)=>a.date<b.date?-1:1),kd=recs.filter(r=>r.s.kiln>0);
- const lines=L.map(n=>{const ls=recs.map(r=>r.s.lines.find(l=>l.n===n)).filter(Boolean),lt=ls.filter(l=>l.target);return{n,out:sum(ls,l=>l.out),target:sum(lt,l=>l.target),outT:sum(lt,l=>l.out),dt:DT.map((_,i)=>sum(ls,l=>l.dt[i]||0)),dtTot:sum(ls,l=>l.dtTot)}});
+ const sts=recs.map(r=>{try{return JSON.parse(r.state)||{}}catch(e){return{}}});
+ const lines=L.map(n=>{const hrs=sum(sts,x=>+x['h'+n]||0),pw=sum(sts,x=>(+x['m'+n]||0)*(+x['h'+n]||0)),ls=recs.map(r=>r.s.lines.find(l=>l.n===n)).filter(Boolean),lt=ls.filter(l=>l.target);return{n,out:sum(ls,l=>l.out),target:sum(lt,l=>l.target),outT:sum(lt,l=>l.out),dt:DT.map((_,i)=>sum(ls,l=>l.dt[i]||0)),dtTot:sum(ls,l=>l.dtTot),hrs,pcs:hrs?pw/hrs:null}});
  const chans=CHS.map((nm,i)=>{const cs=recs.map(r=>r.s.ch[i]).filter(c=>c&&c.kiln>0);return{nm,kiln:sum(cs,c=>c.kiln),out:sum(cs,c=>c.out)}});
  const T=sum(lines,l=>l.target),wo=recs.filter(r=>r.s.sorted>0),best=wo.reduce((a,r)=>!a||r.s.sorted>a.s.sorted?r:a,null),low=wo.reduce((a,r)=>!a||r.s.sorted<a.s.sorted?r:a,null),maxP=recs.reduce((a,r)=>!a||r.s.pan>a.s.pan?r:a,null);
  return{ym,recs,n:recs.length,kilnAll:sum(recs,r=>r.s.kiln),kilnDays:sum(kd,r=>r.s.kiln),sortedKd:sum(kd,r=>r.s.sorted),sorted:sum(recs,r=>r.s.sorted),day:sum(recs,r=>r.s.day),night:sum(recs,r=>r.s.night),lineEff:T?sum(lines,l=>l.outT)/T*100:null,lines,chans,dtTot:sum(recs,r=>r.s.dtTot),dtCause:DT.map((_,i)=>sum(lines,l=>l.dt[i])),panAvg:recs.length?sum(recs,r=>r.s.pan)/recs.length:0,maxP,riskDays:recs.filter(r=>r.s.level=='bad').length,warnDays:recs.filter(r=>r.s.level=='warn').length,best,low}}
 const effK=m=>m.kilnDays?m.sortedKd/m.kilnDays*100:null;
 function monthText(m){let x=`*MACKTILES LANKA*\n*MONTHLY SORTING SUMMARY* - ${m.ym}\nDays recorded: ${m.n}\n\n📊 *TOTALS*\nKiln output: ${sq(m.kilnAll)}\nSorted output: *${sq(m.sorted)}* (Day ${fmt(m.day)} | Night ${fmt(m.night)})\nSorting efficiency: *${pcnt(effK(m))}*\nLine efficiency: *${pcnt(m.lineEff)}*\nDowntime: ${fmt(m.dtTot)} min`;
  x+='\n\n🔥 *KILN CHANNELS*';m.chans.forEach(c=>x+=`\n${ICON[c.nm]} *${c.nm}*: Kiln ${sq(c.kiln)} | Sorted ${sq(c.out)} | *${pcnt(c.kiln?c.out/c.kiln*100:null)}*`);
- x+='\n\n🏭 *LINES*';m.lines.forEach(l=>x+=`\nLine 0${l.n}: ${sq(l.out)} | Efficiency ${pcnt(l.target?l.outT/l.target*100:null)} | Downtime ${fmt(l.dtTot)} min`);
+ x+='\n\n🏭 *LINES*';m.lines.forEach(l=>x+=`\nLine 0${l.n}: ${sq(l.out)} | Efficiency ${pcnt(l.target?l.outT/l.target*100:null)} | Run hours ${fmt(l.hrs)} | ${l.pcs==null?'-':fmt(l.pcs)} pcs/min | Downtime ${fmt(l.dtTot)} min`);
  x+='\n\n⛔ *DOWNTIME BY CAUSE (min)*';DT.forEach((c,i)=>x+=`\n${c}: ${fmt(m.dtCause[i])}`);
  x+=`\n\n🚃 *PANCONS IN WIP*\nAverage: ${fmt(m.panAvg)} | Highest: ${m.maxP?fmt(m.maxP.s.pan)+' ('+m.maxP.date+')':'-'}\nDays at risk level: *${m.riskDays}* | Days high: ${m.warnDays}`;
  if(m.best)x+=`\n\n⭐ Best day: ${m.best.date} (${sq(m.best.s.sorted)})\n🔻 Lowest day: ${m.low.date} (${sq(m.low.s.sorted)})`;return x}
@@ -518,29 +522,32 @@ function render(){const ym=$('hm').value||today().slice(0,7),m=monthStats(ym);$(
  $('hsum').innerHTML=cardHtml([['📅 Days recorded',m.n],['🔥 Kiln output',sq(m.kilnAll)],['🏭 Sorted output',sq(m.sorted),`Day ${fmt(m.day)} | Night ${fmt(m.night)}`],['📊 Sorting efficiency',pcnt(effK(m))],['📈 Line efficiency',pcnt(m.lineEff)],['⏱️ Downtime',fmt(m.dtTot)+' min'],
   ...m.chans.map(c=>[ICON[c.nm]+' '+c.nm+' channel',pcnt(c.kiln?c.out/c.kiln*100:null),`Kiln ${fmt(c.kiln)} | Sorted ${fmt(c.out)}`,c.nm=='Upper'?'up':'lo']),
   ['🚃 Avg Pancons in WIP',fmt(m.panAvg),m.maxP?`Highest ${fmt(m.maxP.s.pan)} on ${m.maxP.date}`:''],['🛑 Days at risk level',m.riskDays,`High (orange): ${m.warnDays}`,m.riskDays?'bad':'']])+
-  `<div class="tblw"><table class="tbl"><tr><th>Line</th><th>Output</th><th>Eff.</th><th>Downtime</th>${['Not feed','Satur.','Bench','Stop'].map(c=>`<th>${c}</th>`).join('')}</tr>${m.lines.map(l=>`<tr><td>Line 0${l.n}</td><td>${fmt(l.out)}</td><td>${pcnt(l.target?l.outT/l.target*100:null)}</td><td>${fmt(l.dtTot)}</td>${l.dt.map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  `<div class="tblw"><table class="tbl"><tr><th>Line</th><th>Output</th><th>Eff.</th><th>Run hrs</th><th>Pcs/min</th><th>Downtime</th>${['Not feed','Satur.','Bench','Stop'].map(c=>`<th>${c}</th>`).join('')}</tr>${m.lines.map(l=>`<tr><td>Line 0${l.n}</td><td>${fmt(l.out)}</td><td>${pcnt(l.target?l.outT/l.target*100:null)}</td><td>${fmt(l.hrs)}</td><td>${l.pcs==null?'-':fmt(l.pcs)}</td><td>${fmt(l.dtTot)}</td>${l.dt.map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
  $('htbl').innerHTML=`<h2 style="font-size:18px;margin:14px 0 6px">Days</h2><div class="tblw"><table class="tbl"><tr><th>Date</th><th>Kiln</th><th>Sorted</th><th>Eff.</th><th>Down</th><th>Pancons</th><th></th></tr>${m.recs.map(r=>`<tr><td>${r.date.slice(5)}</td><td>${fmt(r.s.kiln)}</td><td>${fmt(r.s.sorted)}</td><td>${pcnt(r.s.kiln?r.s.sorted/r.s.kiln*100:null)}</td><td>${fmt(r.s.dtTot)}</td><td class="${r.s.level=='bad'?'lvl-bad':r.s.level=='warn'?'lvl-warn':''}">${fmt(r.s.pan)}</td><td><button class="mini" data-open="${r.date}">View</button></td></tr>`).join('')}</table></div>`}
 function dayView(date){const r=days[date];if(!r)return;const s=r.s;let st={};try{st=JSON.parse(r.state)}catch(e){}
  const w=(st.w||[]).filter(x=>x.c||x.l||x.q).map(x=>({k:x.k||'Upper',c:x.c,l:+x.l||0,q:+x.q||0,n:x.n})),lvl=s.level;
  const cards=[['🔥 Kiln output',sq(s.kiln),`Upper ${fmt(s.upK)} | Lower ${fmt(s.loK)}`],['🏭 Sorted output',sq(s.sorted),`Day ${fmt(s.day)} | Night ${fmt(s.night)}`],['📊 Sorting efficiency',pcnt(s.kiln?s.sorted/s.kiln*100:null)],['⏱️ Downtime',fmt(s.dtTot)+' min'],
   ...s.ch.map(c=>[ICON[c.nm]+' '+c.nm+' channel',pcnt(c.kiln?c.out/c.kiln*100:null),`Kiln ${fmt(c.kiln)} | Sorted ${fmt(c.out)}`,c.nm=='Upper'?'up':'lo']),
   ['🚃 Pancons in WIP',fmt(s.pan),`Risk level ${fmt(s.risk)}`,lvl=='ok'?'':lvl],['⬜ Empty Pancons',s.empty==null?'-':fmt(s.empty)],['📦 Closing WIP',sq(s.sqm)]];
- const lines=s.lines.map(l=>`<tr><td>Line 0${l.n}</td><td>${esc(st['s'+l.n]||'-')}</td><td>${esc(st['c'+l.n]||'-')}</td><td>${fmt(l.out)}</td><td>${l.target?fmt(l.target):'-'}</td><td>${pcnt(l.target?l.out/l.target*100:null)}</td><td>${fmt(l.dtTot)}</td></tr>`).join('');
+ const lines=s.lines.map(l=>`<tr><td>Line 0${l.n}</td><td>${esc(st['s'+l.n]||'-')}</td><td>${esc(st['c'+l.n]||'-')}</td><td>${fmt(l.out)}</td><td>${l.target?fmt(l.target):'-'}</td><td>${pcnt(l.target?l.out/l.target*100:null)}</td><td>${esc(st['m'+l.n]||'-')}</td><td>${esc(st['h'+l.n]||'-')}</td><td>${fmt(l.dtTot)}</td></tr>`).join('');
  const wip=w.length?`<div class="tblw"><table class="tbl"><tr><th>Kiln</th><th>Code</th><th>Layers</th><th>Pancons</th><th>SQM</th><th>Remarks</th></tr>${w.map(x=>`<tr><td>${ICON[x.k]||''} ${esc(x.k)}</td><td>${esc(x.c||'-')}</td><td>${fmt(x.l)}</td><td>${fmt(x.q)}</td><td>${fmt(x.l*x.q*LAYER)}</td><td style="white-space:normal;text-align:left">${esc(x.n||'')}</td></tr>`).join('')}</table></div>`:'';
  const rem=[['Major issues',st.mi],['Actions taken',st.at],['Pending issues',st.pi]].filter(x=>x[1]&&String(x[1]).trim());
- $('day').innerHTML=`<h2>${esc(date)}${st.exec?' · Prepared by '+esc(st.exec):''}</h2><button id="ddel" class="sec">🗑 Delete this day</button>${cardHtml(cards)}<h2>Lines</h2><div class="tblw"><table class="tbl"><tr><th>Line</th><th>Size</th><th>Kiln</th><th>Output</th><th>Target</th><th>Eff.</th><th>Down</th></tr>${lines}</table></div>${w.length?'<h2>Closing WIP</h2>'+wip:''}${rem.length?'<h2>Remarks</h2>'+rem.map(x=>`<div class="note"><b>${x[0]}</b>\n${esc(x[1])}</div>`).join(''):''}`;
+ $('day').innerHTML=`<h2>${esc(date)}${st.exec?' · Prepared by '+esc(st.exec):''}</h2><button id="ddel" class="sec">🗑 Delete this day</button>${cardHtml(cards)}<h2>Lines</h2><div class="tblw"><table class="tbl"><tr><th>Line</th><th>Size</th><th>Kiln</th><th>Output</th><th>Target</th><th>Eff.</th><th>Pcs/min</th><th>Hours</th><th>Down</th></tr>${lines}</table></div>${w.length?'<h2>Closing WIP</h2>'+wip:''}${rem.length?'<h2>Remarks</h2>'+rem.map(x=>`<div class="note"><b>${x[0]}</b>\n${esc(x[1])}</div>`).join(''):''}`;
 
  let armed=false;$('ddel').onclick=async()=>{if(!GURL){say('No Google Sheet link set.');return}if(!armed){armed=true;$('ddel').textContent='Tap again to delete '+date+' from the Google Sheet';return}
   $('ddel').disabled=true;try{const r=await fetch(GURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',date}),redirect:'follow'}),tx=(await r.text()).trim();
-   if(tx==='ok'){delete days[date];try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}render();say('Deleted '+date+' ✓')}else{say('Could not delete: '+(tx.replace(/<[^>]*>/g,' ').slice(0,100))+'. Update the Apps Script to the newest code.');$('ddel').disabled=false}}
+   if(tx==='ok'){let still=false;try{const r2=await fetch(GURL+(GURL.includes('?')?'&':'?')+'t='+Date.now(),{redirect:'follow'}),o2=await r2.json();still=Array.isArray(o2)&&o2.some(x=>x&&x.date===date)}catch(e){}
+    if(still){say('The Sheet still has '+date+'.');toast('⚠️ The Google Sheet still has '+date+'. Your Apps Script is the old version. Update it: Deploy > Manage deployments > Edit > New version > Deploy.','bad',12000);$('ddel').disabled=false}
+    else{delete days[date];try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}render();say('Deleted '+date+' ✓');toast('✓ Deleted '+date+' from the Google Sheet','ok',6000)}}
+   else{say('Could not delete: '+(tx.replace(/<[^>]*>/g,' ').slice(0,100))+'. Update the Apps Script to the newest code.');toast('⚠️ Could not delete. Update the Apps Script to the newest code.','bad',9000);$('ddel').disabled=false}}
   catch(e){say('Could not reach the Google Sheet.');$('ddel').disabled=false}};
  $('day').scrollIntoView({behavior:'smooth'})}
 $('htbl').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)dayView(b.dataset.open)});
 $('hm').onchange=render;
-async function load(){if(!GURL){say('Paste your Google Sheet link first.');return}say('Loading...');
+async function load(){if(!GURL){say('Paste your Google Sheet link first.');return}say('Loading...');toast('⏳ Updating from the Google Sheet...','',0);
  try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();let k=0;if(!Array.isArray(o))throw new Error('bad data');days={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state){days[x.date]=x;k++}});try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}
-  const ds=Object.keys(days).sort();if(ds.length&&!Object.keys(days).some(d=>d.startsWith($('hm').value)))$('hm').value=ds[ds.length-1].slice(0,7);render();say(k+' day(s) loaded ✓ '+new Date().toLocaleTimeString())}
- catch(e){say('Could not load. Check the link, your internet, and that the access is set to Anyone.')}}
+  const ds=Object.keys(days).sort();if(ds.length&&!Object.keys(days).some(d=>d.startsWith($('hm').value)))$('hm').value=ds[ds.length-1].slice(0,7);render();say(k+' day(s) loaded ✓ '+new Date().toLocaleTimeString());toast('✓ Updated: '+k+' day(s)','ok',2500)}
+ catch(e){say('Could not load. Check the link, your internet, and that the access is set to Anyone.');toast('⚠️ Could not load from the Google Sheet. Showing the last saved copy.','bad',7000)}}
 $('load').onclick=load;
 $('team').onclick=async()=>{if(!GURL){say('Paste your Google Sheet link first.');return}const u=location.origin==='null'||location.protocol==='file:'?location.href.split('?')[0]:location.origin+location.pathname,link=u+'?sheet='+encodeURIComponent(GURL);try{await navigator.clipboard.writeText(link);say('Team link copied ✓ Anyone who opens it sees the summary.')}catch(e){say(link)}};
 $('hcopy').onclick=async()=>{const m=monthStats($('hm').value||today().slice(0,7));if(!m.n){say('Nothing for this month.');return}try{await navigator.clipboard.writeText(monthText(m));say('Month summary copied ✓ Paste it into WhatsApp.')}catch(e){say('Copy is blocked here.')}};
@@ -569,7 +576,7 @@ $('hpdf').onclick=()=>{try{
  const col=m.riskDays?'#c0392b':m.warnDays?'#d68910':G;need(110);box(60,y,1120,92,'#eef3f2');box(60,y,8,92,col);
  tx(`Pancons in WIP: average ${fmt(m.panAvg)}  |  highest ${m.maxP?fmt(m.maxP.s.pan)+' ('+m.maxP.date+')':'-'}`,86,y+34,22,K,'bold');tx(`Days at risk level: ${m.riskDays}   |   Days high (nearing risk): ${m.warnDays}`,86,y+68,21,col,'bold');y+=112;
  head('Kiln channels (SQM)');table(['Channel','Kiln','Sorted','Efficiency'],[280,280,280,280],[...m.chans.map(c=>[{t:c.nm,c:CC[c.nm]},fmt(c.kiln),fmt(c.out),pcnt(c.kiln?c.out/c.kiln*100:null)]),['Total',fmt(m.kilnAll),fmt(m.sorted),pcnt(effK(m))]]);
- head('Lines: output and downtime (minutes)');table(['Line','Output (SQM)','Eff.','Downtime','Not feed','Saturation','Bench','Stop'],[130,190,120,150,135,135,135,125],[...m.lines.map(l=>['Line 0'+l.n,fmt(l.out),pcnt(l.target?l.outT/l.target*100:null),fmt(l.dtTot),...l.dt.map(fmt)]),['Total',fmt(m.sorted),pcnt(m.lineEff),fmt(m.dtTot),...m.dtCause.map(fmt)]]);
+ head('Lines: output and downtime (minutes)');table(['Line','Output (SQM)','Eff.','Run hrs','Pcs/min','Downtime','Not feed','Satur.','Bench','Stop'],[110,150,100,110,120,120,105,110,95,100],[...m.lines.map(l=>['Line 0'+l.n,fmt(l.out),pcnt(l.target?l.outT/l.target*100:null),fmt(l.hrs),l.pcs==null?'-':fmt(l.pcs),fmt(l.dtTot),...l.dt.map(fmt)]),['Total',fmt(m.sorted),pcnt(m.lineEff),fmt(sum(m.lines,l=>l.hrs)),'',fmt(m.dtTot),...m.dtCause.map(fmt)]]);
  need(70+34*(m.recs.length+1));head('Daily results');table(['Date','Kiln','Sorted','Eff.','Downtime','Pancons','WIP SQM'],[190,160,160,140,160,150,160],m.recs.map(r=>[r.date,fmt(r.s.kiln),fmt(r.s.sorted),pcnt(r.s.kiln?r.s.sorted/r.s.kiln*100:null),fmt(r.s.dtTot),r.s.level=='ok'?String(fmt(r.s.pan)):{t:String(fmt(r.s.pan)),c:r.s.level=='bad'?'#c0392b':'#d68910'},fmt(r.s.sqm)]));
  if(m.best){need(60);y+=14;tx(`Best day: ${m.best.date} (${sq(m.best.s.sorted)})     Lowest day: ${m.low.date} (${sq(m.low.s.sorted)})`,60,y+24,22,K,'bold');y+=40}
  const issues=m.recs.map(r=>{let s={};try{s=JSON.parse(r.state)}catch(e){}return[r.date,String(s.mi||'').trim()]}).filter(x=>x[1]);
