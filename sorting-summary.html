@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-ap
 main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
 /* layout: one column on phones, two columns on desktop */
 .layout{display:flex;flex-direction:column}.left,.right{display:contents}
-#dchk{order:2}#dchk button{margin:6px 0}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
+#dchk{order:2}#dchk button{margin:6px 0}#cchk button{margin:6px 0}.rd{font-size:17px;font-weight:700;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}.rd.far{border:2px solid var(--warn);color:var(--warn)}#dash{order:1}.tools{order:2}#f{order:3}#out{order:4}#hist{order:5}
 @media(min-width:960px){
  .layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;align-items:start}
  .left,.right{display:block}#dash,.tools,#f,#out,#hist{order:0}
@@ -528,12 +528,17 @@ function dayView(date){const r=days[date];if(!r)return;const s=r.s;let st={};try
  const lines=s.lines.map(l=>`<tr><td>Line 0${l.n}</td><td>${esc(st['s'+l.n]||'-')}</td><td>${esc(st['c'+l.n]||'-')}</td><td>${fmt(l.out)}</td><td>${l.target?fmt(l.target):'-'}</td><td>${pcnt(l.target?l.out/l.target*100:null)}</td><td>${fmt(l.dtTot)}</td></tr>`).join('');
  const wip=w.length?`<div class="tblw"><table class="tbl"><tr><th>Kiln</th><th>Code</th><th>Layers</th><th>Pancons</th><th>SQM</th><th>Remarks</th></tr>${w.map(x=>`<tr><td>${ICON[x.k]||''} ${esc(x.k)}</td><td>${esc(x.c||'-')}</td><td>${fmt(x.l)}</td><td>${fmt(x.q)}</td><td>${fmt(x.l*x.q*LAYER)}</td><td style="white-space:normal;text-align:left">${esc(x.n||'')}</td></tr>`).join('')}</table></div>`:'';
  const rem=[['Major issues',st.mi],['Actions taken',st.at],['Pending issues',st.pi]].filter(x=>x[1]&&String(x[1]).trim());
- $('day').innerHTML=`<h2>${esc(date)}${st.exec?' · Prepared by '+esc(st.exec):''}</h2>${cardHtml(cards)}<h2>Lines</h2><div class="tblw"><table class="tbl"><tr><th>Line</th><th>Size</th><th>Kiln</th><th>Output</th><th>Target</th><th>Eff.</th><th>Down</th></tr>${lines}</table></div>${w.length?'<h2>Closing WIP</h2>'+wip:''}${rem.length?'<h2>Remarks</h2>'+rem.map(x=>`<div class="note"><b>${x[0]}</b>\n${esc(x[1])}</div>`).join(''):''}`;
+ $('day').innerHTML=`<h2>${esc(date)}${st.exec?' · Prepared by '+esc(st.exec):''}</h2><button id="ddel" class="sec">🗑 Delete this day</button>${cardHtml(cards)}<h2>Lines</h2><div class="tblw"><table class="tbl"><tr><th>Line</th><th>Size</th><th>Kiln</th><th>Output</th><th>Target</th><th>Eff.</th><th>Down</th></tr>${lines}</table></div>${w.length?'<h2>Closing WIP</h2>'+wip:''}${rem.length?'<h2>Remarks</h2>'+rem.map(x=>`<div class="note"><b>${x[0]}</b>\n${esc(x[1])}</div>`).join(''):''}`;
+
+ let armed=false;$('ddel').onclick=async()=>{if(!GURL){say('No Google Sheet link set.');return}if(!armed){armed=true;$('ddel').textContent='Tap again to delete '+date+' from the Google Sheet';return}
+  $('ddel').disabled=true;try{const r=await fetch(GURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',date}),redirect:'follow'}),tx=(await r.text()).trim();
+   if(tx==='ok'){delete days[date];try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}render();say('Deleted '+date+' ✓')}else{say('Could not delete: '+(tx.replace(/<[^>]*>/g,' ').slice(0,100))+'. Update the Apps Script to the newest code.');$('ddel').disabled=false}}
+  catch(e){say('Could not reach the Google Sheet.');$('ddel').disabled=false}};
  $('day').scrollIntoView({behavior:'smooth'})}
 $('htbl').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)dayView(b.dataset.open)});
 $('hm').onchange=render;
 async function load(){if(!GURL){say('Paste your Google Sheet link first.');return}say('Loading...');
- try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();let k=0;(Array.isArray(o)?o:[]).forEach(x=>{if(x&&x.date&&x.s&&x.state){days[x.date]=x;k++}});try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}
+ try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();let k=0;if(!Array.isArray(o))throw new Error('bad data');days={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state){days[x.date]=x;k++}});try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}
   const ds=Object.keys(days).sort();if(ds.length&&!Object.keys(days).some(d=>d.startsWith($('hm').value)))$('hm').value=ds[ds.length-1].slice(0,7);render();say(k+' day(s) loaded ✓ '+new Date().toLocaleTimeString())}
  catch(e){say('Could not load. Check the link, your internet, and that the access is set to Anyone.')}}
 $('load').onclick=load;
