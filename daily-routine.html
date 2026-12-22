@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Sorting Update</title>
+<style>
+:root{--bg:#f1f0eb;--card:#fff;--ink:#1c2226;--mute:#667078;--line:#d6d4cc;--acc:#f2b200;--accink:#1c2226;--ok:#0f6e5c}
+@media(prefers-color-scheme:dark){:root{--bg:#15191c;--card:#1f2529;--ink:#eceae4;--mute:#97a1a8;--line:#323a40;--ok:#4cc2a5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 110px}
+header{padding:20px 16px 8px;max-width:640px;margin:auto}
+h1{font-size:22px;margin:0 0 12px}
+main{max-width:640px;margin:auto;padding:0 12px}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0}
+summary{padding:13px 14px;font-weight:650;cursor:pointer;border-left:5px solid var(--acc);border-radius:8px}
+.fields{padding:2px 14px 14px;display:grid;gap:10px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+textarea{min-height:90px;resize:vertical}
+#date{max-width:200px}
+.note{background:var(--bg);border:1px dashed var(--line);border-radius:6px;padding:10px;font-weight:650;color:var(--ok)}
+pre{white-space:pre-wrap;word-wrap:break-word;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;font:14px/1.5 ui-monospace,Menlo,monospace}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center}
+.bar button{flex:1;max-width:240px;font:inherit;font-weight:650;border:0;border-radius:8px;padding:13px 8px;cursor:pointer}
+#copy{background:var(--acc);color:var(--accink)}
+#wa{background:#1f9d55;color:#fff}
+#reset{background:transparent;color:var(--mute);border:1px solid var(--line);flex:0 0 auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Daily Sorting Update</h1>
+  <label for="date">Date</label>
+  <input type="date" id="date">
+</header>
+<main>
+  <div id="form"></div>
+  <details open><summary>Message preview</summary><div class="fields"><pre id="out"></pre></div></details>
+</main>
+<div class="bar">
+  <button id="reset" type="button">New day</button>
+  <button id="copy" type="button">Copy</button>
+  <button id="wa" type="button">WhatsApp</button>
+</div>
+
+<script>
+const FS=['OK','Needs washing & greasing','Needs repair','Not available'];
+const SZ=['30x30','30x60','40x40','60x60','60x120','20x120','80x80'];
+const lineFields=p=>[
+ {k:p+'_s',l:'Tile size (cm)',o:SZ,blank:true},
+ {k:p+'_m',l:'Pieces per minute',num:true},
+ {k:p+'_h',l:'Run hours (day + night)',num:true},
+ {k:p+'_u',l:'Enter output in',o:['SQM','Pieces']},
+ {k:p+'_dy',l:'Day output (SQM)',num:true},
+ {k:p+'_n',l:'Night output (SQM)',num:true},
+ {k:p+'_d',l:'Downtime (min)'},
+ {k:p+'_w',l:'WIP status'}
+];
+const SECTIONS=[
+ {t:'MANPOWER',f:[{k:'mp_total',l:'Total'},{k:'mp_att',l:'Attendance'},{k:'mp_abs',l:'Absentees'},{k:'mp_arr',l:'Arrangements',d:'OK'}]},
+ {t:'STRAPPING MACHINES & BATTERIES',f:[{k:'sm_m',l:'Machines',d:'3 – All OK'},{k:'sm_b',l:'Batteries',d:'3 – All Good'},{k:'sm_r',l:'Repair needed'}]},
+ {t:'FORKLIFTS',f:[{k:'fk27',l:'Forklift 27',o:FS},{k:'fk31',l:'Forklift 31',o:FS},{k:'fk38',l:'Forklift 38',o:FS},{k:'fk_i',l:'Issues',d:'None'}]},
+ {t:'WASTE BINS',f:[{k:'wb',l:'Status'}]},
+ {t:'CUTTING LINE',p:'cl',f:[...lineFields('cl'),{k:'cl_note',note:true}]},
+ {t:'LINE 02',p:'l2',f:[...lineFields('l2'),{k:'l2_r',l:'Reason'},{k:'l2_note',note:true}]},
+ {t:'FREE TILES',f:[{k:'ft',l:'Status'}]},
+ {t:'DAMAGED TILES',f:[{k:'dt',l:'Status'}]},
+ {t:'HALF PALLETS',f:[{k:'hp',l:'Status'}]},
+ {t:'CARTON STATUS',f:[{k:'ct_f',l:'Cartons on floor'},{k:'ct_r',l:'Return cartons'},{k:'ct_a',l:'Return arrangement'}]},
+ {t:'DAILY ACTIONS / FOLLOW-UP',area:true,f:[{k:'act',l:'One action per line',a:true}]}
+];
+const KEY='sortingUpdate.v2';
+let data={};
+try{data=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const $=id=>document.getElementById(id);
+const fmt=x=>+(+x).toFixed(2);
+
+// Same formula as the Macktiles sorting report:
+// target = pieces/min x 60 x run hours x tile area (m2); efficiency = output / target x 100
+function calc(p){
+  const z=(data[p+'_s']||'').split('x'),area=(z[0]*z[1])/1e4||0;
+  const m=+data[p+'_m']||0,h=+data[p+'_h']||0;
+  const pcs=data[p+'_u']==='Pieces';
+  const rawDay=+data[p+'_dy']||0,rawNight=+data[p+'_n']||0;
+  const day=pcs?rawDay*area:rawDay,night=pcs?rawNight*area:rawNight;
+  const target=m*60*h*area,out=day+night;
+  return{area,h,pcs,rawDay,rawNight,day,night,out,target,eff:target?out/target*100:null};
+}
+const pct=x=>x==null?'–':x.toFixed(1)+'%';
+
+function today(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function fmtDate(v){const[y,m,d]=(v||today()).split('-');return d+'/'+m+'/'+y}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+
+function build(){
+  const box=$('form');box.innerHTML='';
+  SECTIONS.forEach((s,i)=>{
+    const det=document.createElement('details');det.open=i<6;
+    const sm=document.createElement('summary');sm.textContent=(i+1)+'. '+s.t.charAt(0)+s.t.slice(1).toLowerCase();
+    det.appendChild(sm);
+    const w=document.createElement('div');w.className='fields';
+    s.f.forEach(f=>{
+      const g=document.createElement('div');
+      if(f.note){const n=document.createElement('div');n.className='note';n.id=f.k;g.appendChild(n);w.appendChild(g);return}
+      const lb=document.createElement('label');lb.htmlFor=f.k;lb.textContent=f.l;
+      let el;
+      if(f.o){el=document.createElement('select');
+        if(f.blank){const op=document.createElement('option');op.value='';op.textContent='Select';el.appendChild(op)}
+        f.o.forEach(o=>{const op=document.createElement('option');op.value=op.textContent=o;el.appendChild(op)})}
+      else if(f.a){el=document.createElement('textarea')}
+      else{el=document.createElement('input');el.type=f.num?'number':'text';if(f.num){el.inputMode='decimal';el.step='any';el.min='0'}}
+      el.id=f.k;
+      const v=data[f.k]!==undefined?data[f.k]:(f.d||(f.o&&!f.blank?f.o[0]:''));
+      el.value=v;data[f.k]=v;
+      el.addEventListener('input',()=>{data[f.k]=el.value;save();render()});
+      g.append(lb,el);w.appendChild(g);
+    });
+    det.appendChild(w);box.appendChild(det);
+  });
+}
+
+function msg(){
+  const L=['📋 DAILY SORTING DEPARTMENT UPDATE','📅 Date: '+fmtDate($('date').value),''];
+  SECTIONS.forEach((s,i)=>{
+    L.push((i+1)+'. '+s.t);
+    if(s.area){
+      const lines=(data.act||'').split('\n').map(x=>x.trim()).filter(Boolean);
+      (lines.length?lines:['–']).forEach(x=>L.push('• '+x));
+    }else if(s.p){
+      const p=s.p,c=calc(p),v=k=>(data[p+k]||'').trim()||'–';
+      L.push('• Tile size: '+(data[p+'_s']?data[p+'_s']+' cm':'–'));
+      const un=c.pcs?' pcs':' SQM';
+      L.push('• Output: '+(c.out?fmt(c.out)+' SQM (Day '+fmt(c.rawDay)+un+' | Night '+fmt(c.rawNight)+un+')':(c.pcs&&(c.rawDay||c.rawNight)?'Select tile size to convert pieces to SQM':'–')));
+      L.push('• Target: '+(c.target?fmt(c.target)+' SQM ('+fmt(c.h)+'h run)':'–'));
+      L.push('• Efficiency: '+pct(c.eff));
+      L.push('• Downtime: '+(v('_d')==='–'?'–':v('_d')+' min'));
+      L.push('• WIP Status: '+v('_w'));
+      if(s.f.some(f=>f.k===p+'_r'))L.push('• Reason: '+v('_r'));
+    }else s.f.forEach(f=>L.push('• '+f.l+': '+((data[f.k]||'').trim()||'–')));
+    L.push('');
+  });
+  return L.join('\n').trim();
+}
+function render(){
+  ['cl','l2'].forEach(p=>{
+    const c=calc(p),n=$(p+'_note');
+    const u=data[p+'_u']==='Pieces'?'pcs':'SQM';
+    const ld=document.querySelector('label[for="'+p+'_dy"]'),ln=document.querySelector('label[for="'+p+'_n"]');
+    if(ld)ld.textContent='Day output ('+u+')';if(ln)ln.textContent='Night output ('+u+')';
+    if(n)n.textContent=c.target?'Target: '+fmt(c.target)+' SQM  |  Efficiency: '+pct(c.eff):'Enter tile size, pieces per minute and run hours to see target and efficiency';
+  });
+  $('out').textContent=msg();
+}
+
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}
+  catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}
+}
+$('copy').onclick=async()=>{const b=$('copy');const ok=await copyText(msg());b.textContent=ok?'Copied':'Copy failed';setTimeout(()=>b.textContent='Copy',1500)};
+$('wa').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent(msg()),'_blank')};
+$('reset').onclick=()=>{
+  if(!confirm('Clear everything for a new day?'))return;
+  data={};save();$('date').value=today();build();render();window.scrollTo(0,0);
+};
+$('date').value=today();
+$('date').addEventListener('input',render);
+build();render();
+</script>
+</body>
+</html>
