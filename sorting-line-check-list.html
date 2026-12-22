@@ -36,6 +36,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1p
 <div class="tabs"><button data-l="02">02</button><button data-l="03">03</button><button data-l="04">04</button><button data-l="05">05</button></div>
 <label><input type="checkbox" id="ran" style="width:auto"> <span id="ranText"></span></label>
 <button type="button" id="allok" style="width:100%;margin-top:10px">Fill empty checks with Ok / No</button>
+<details><summary>Google Sheet auto fill</summary>
+<label>Apps Script web app URL<input id="url" inputmode="url"></label></details>
+<button type="button" id="get" style="width:100%;margin-top:10px">Get yesterday from sheet</button>
+<p id="st" role="status" style="margin:4px 0;color:var(--soft)"></p>
 <form id="f" onsubmit="return false"></form>
 <h2>Messages for lines that ran</h2>
 <div id="out"></div>
@@ -46,9 +50,10 @@ const LINES=['02','03','04','05'];
 const F=[
 ['h','Report'],
 ['date','Date',''],
-['output','Output (sqm)',''],
+['output','Yesterday output (sqm)',''],
 ['hours','Running hours',''],
 ['eff','Efficiency (%)',''],
+['ppm','Pcs per min',''],
 ['h','Chipping condition'],
 ['suction','Suction bed','Ok'],
 ['upper','Upper conveyor','Ok','05'],
@@ -100,7 +105,7 @@ function render(){
     const long=['free','dw','other','liner','mgv','panagon','heli'].includes(k);
     const i=document.createElement(long?'textarea':'input');
     if(long)i.rows=2;
-    if(['output','hours','eff'].includes(k))i.inputMode='decimal';
+    if(['output','hours','eff','ppm'].includes(k))i.inputMode='decimal';
     i.value=val(k,def);
     i.oninput=()=>{store(k)[k]=i.value;if(!common.includes(k)&&k!=='date'){run[line]=true;ran.checked=true}save();show()};
     l.append(i);row.append(l);
@@ -108,7 +113,7 @@ function render(){
       const b=document.createElement('button');b.type='button';b.textContent='Ok';
       b.onclick=()=>{i.value='Ok';i.oninput()};row.append(b);
     }
-    f.append(row);
+    if(k==='ppm')f.lastChild.append(l);else f.append(row);
   }
   show();
 }
@@ -117,8 +122,8 @@ function message(line){
   const hrs=` (running hours - ${g('hours')} hours)`;
   let t=`📋 Sorting Line ${line} Daily checklist - ${g('date')}
 
-Output - ${g('output')} sqm${hrs}
-Efficiency - ${g('eff')} %
+Yesterday output - ${g('output')} sqm${hrs}
+Efficiency - ${g('eff')} % (pcs per min - ${g('ppm')})
 
 1. 🔍 Chipping condition
 * Suction Bed - ${g('suction')}
@@ -170,7 +175,40 @@ reset.onclick=()=>{
   if(!armed){armed=true;reset.textContent='Tap again to clear';setTimeout(()=>{armed=false;reset.textContent='New day (clear all lines)'},3000);return}
   armed=false;reset.textContent='New day (clear all lines)';data=blank();inc={};run={};line='02';save();render();scrollTo(0,0);
 };
+const MASTER_URL='https://script.google.com/macros/s/AKfycbwDkpidaTD8BmwzKslGjtjqB-MjKvmkFDoTDe4H2IZ2Rfi3G24nL74HfDWwv0dXAuG-/exec';
+url.value=MASTER_URL;
+try{url.value=localStorage.getItem('sheet')||MASTER_URL}catch(e){}
+url.onchange=()=>{try{localStorage.setItem('sheet',url.value.trim())}catch(e){}};
+async function load(replace){
+  const u=url.value.trim();
+  if(!u){if(replace)st.textContent='Add the web app URL under Google Sheet auto fill first.';return}
+  const m=val('date','').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if(!m){st.textContent='Write the date as dd.mm.yyyy';return}
+  const d=new Date(+m[3],m[2]-1,m[1]-1);
+  const y=[d.getDate(),d.getMonth()+1,d.getFullYear()].map(n=>String(n).padStart(2,'0')).join('.');
+  const iso=y.split('.').reverse().join('-');
+  st.textContent='Loading '+y+'...';
+  try{
+    const all=await (await fetch(u+(u.includes('?')?'&':'?')+'date='+iso,{redirect:'follow'})).json();
+    const rec=all.find(x=>x&&x.date===iso&&x.s&&x.state);
+    let count=0;
+    if(rec){
+      const state=JSON.parse(rec.state);
+      for(const l of rec.s.lines){
+        const n='0'+l.n;
+        if(!LINES.includes(n)||!(l.out>0))continue;
+        const v={output:String(+(+l.out).toFixed(2)),hours:state['h'+l.n]||'',eff:l.target?(l.out/l.target*100).toFixed(1):'',ppm:state['m'+l.n]||''};
+        for(const k in v)if(v[k]&&(replace||!data[n][k]))data[n][k]=v[k];
+        run[n]=true;count++;
+      }
+    }
+    save();render();
+    st.textContent=count?`Filled ${count} line(s) from ${y}`:'No sheet data for '+y;
+  }catch(e){st.textContent='Could not reach the sheet. This works in the GitHub version, not in the Claude preview.'}
+}
+get.onclick=()=>load(true);
 render();
+load(false);
 </script>
 </body>
 </html>
