@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connection test</title>
+<style>
+body{margin:0;background:#e9eeec;color:#17262b;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:22px}
+button{padding:13px 18px;border-radius:8px;border:1px solid #0f6e5c;background:#0f6e5c;color:#fff;font:700 16px system-ui;cursor:pointer;width:100%}
+table{width:100%;border-collapse:collapse;margin-top:14px;background:#fff;border-radius:8px;overflow:hidden}
+td,th{padding:10px;border-bottom:1px solid #b9c7c4;text-align:left;font-size:15px}td:last-child{white-space:nowrap;font-weight:700}
+.ok{color:#0f6e5c}.bad{color:#c0392b}.box{background:#fff;border:1px solid #b9c7c4;border-radius:8px;padding:12px;margin-top:12px}
+</style></head><body><main>
+<h1>🔌 Connection test</h1>
+<p>Open this page on the computer that has the problem and press the button. Send me a photo of the result.</p>
+<div class="box"><b>This computer says:</b><br><span id="clock"></span></div>
+<button id="go" style="margin-top:12px">Run the test</button>
+<table id="t"></table>
+<p id="note"></p>
+</main><script>
+const $=id=>document.getElementById(id);
+const WEB='https://script.google.com/macros/s/AKfycbwDkpidaTD8BmwzKslGjtjqB-MjKvmkFDoTDe4H2IZ2Rfi3G24nL74HfDWwv0dXAuG-/exec';
+const tick=()=>{const d=new Date();$('clock').textContent='Date and time: '+d.toLocaleString()+'  |  Time zone: '+Intl.DateTimeFormat().resolvedOptions().timeZone+'  |  Page address: '+location.protocol+'//'+location.host};tick();setInterval(tick,1000);
+const T=[
+ ['Your Google Sheet link (read the data)',async()=>{const r=await fetch(WEB+'?t='+Date.now(),{redirect:'follow'}),o=await r.json();return Array.isArray(o)?'reads '+o.length+' saved day(s)':'unexpected reply'}],
+ ['script.google.com',()=>fetch('https://script.google.com/?t='+Date.now(),{mode:'no-cors'})],
+ ['script.googleusercontent.com (Google sends data from here)',()=>fetch('https://script.googleusercontent.com/?t='+Date.now(),{mode:'no-cors'})],
+ ['docs.google.com (Google Sheets and Forms)',()=>fetch('https://docs.google.com/?t='+Date.now(),{mode:'no-cors'})],
+ ['www.google.com',()=>fetch('https://www.google.com/generate_204?t='+Date.now(),{mode:'no-cors'})],
+ ['api.github.com',()=>fetch('https://api.github.com/?t='+Date.now(),{mode:'no-cors'})],
+ ['this page host (github.io)',()=>fetch(location.href.split('#')[0]+'?t='+Date.now(),{cache:'no-store'})]
+];
+$('go').onclick=async()=>{$('t').innerHTML='<tr><th>What is tested</th><th>Result</th></tr>';$('note').textContent='';let bad=0;
+ for(const [name,fn] of T){const tr=document.createElement('tr');tr.innerHTML='<td>'+name+'</td><td>...</td>';$('t').append(tr);
+  try{const r=await Promise.race([fn(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),12000))]);tr.lastChild.className='ok';tr.lastChild.textContent='✓ OK'+(typeof r==='string'?' ('+r+')':'')}
+  catch(e){bad++;tr.lastChild.className='bad';tr.lastChild.textContent='✗ blocked / failed'}}
+ $('note').textContent=bad?'Some items failed. Send me a photo of this table.':'Everything works on this computer.'};
+</script></body></html>
