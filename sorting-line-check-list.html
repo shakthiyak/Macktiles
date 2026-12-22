@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sorting Line Check List</title>
+<meta name="claude:search" content="A daily checklist form for tile sorting lines 02, 03, 04 and 05. Fill in each line that ran, then copy each line’s text message or send it on WhatsApp. A shift report generator.">
+<style>
+:root{color-scheme:light;--bg:#e9ecee;--card:#fff;--ink:#17242b;--soft:#5b6b73;--line:#c5ced3;--accent:#0b6e75;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#11181c;--card:#1a242a;--ink:#e6eef1;--soft:#9db0b8;--line:#35454e;--accent:#4fc1c4;--on:#062426}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#11181c;--card:#1a242a;--ink:#e6eef1;--soft:#9db0b8;--line:#35454e;--accent:#4fc1c4;--on:#062426}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:16px}
+h1{font-size:1.35rem;margin:0 0 12px}
+h2{font-size:1.05rem;margin:22px 0 8px;border-bottom:3px solid var(--accent)}
+.tabs{display:flex;gap:8px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:10px 14px;cursor:pointer}
+.tabs button{flex:1;font-size:1.3rem;font-weight:700}
+button[aria-pressed=true],#copy{background:var(--accent);color:var(--on);border-color:var(--accent)}
+label{display:block;margin:10px 0 0;color:var(--soft);font-size:.9rem}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px;margin-top:3px}
+.q{display:flex;gap:6px;align-items:flex-end}
+.q label{flex:1}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;font:inherit;font-size:.92rem}
+#reset{width:100%;margin-bottom:12px}
+.send{display:flex;gap:8px;margin:-6px 0 20px}
+.send>*{flex:1;text-align:center;font-weight:700}
+.send a{background:#146c3c;color:#fff;border-radius:6px;padding:10px;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Sorting Line Check List</h1>
+<button id="reset">New day (clear all lines)</button>
+<div class="tabs"><button data-l="02">02</button><button data-l="03">03</button><button data-l="04">04</button><button data-l="05">05</button></div>
+<label><input type="checkbox" id="ran" style="width:auto"> <span id="ranText"></span></label>
+<button type="button" id="allok" style="width:100%;margin-top:10px">Fill empty checks with Ok / No</button>
+<form id="f" onsubmit="return false"></form>
+<h2>Messages for lines that ran</h2>
+<div id="out"></div>
+</main>
+<script>
+// [key, label, default, lines]
+const LINES=['02','03','04','05'];
+const F=[
+['h','Report'],
+['date','Date',''],
+['output','Output (sqm)',''],
+['hours','Running hours',''],
+['eff','Efficiency (%)',''],
+['h','Chipping condition'],
+['suction','Suction bed','Ok'],
+['upper','Upper conveyor','Ok','05'],
+['before','Before squaring','Ok'],
+['after','After squaring','Ok'],
+['divider','Divider and after packing','Ok'],
+['h','Line condition'],
+['liner','Liner and size out','Ok'],
+['dust','Dust plant cleanliness','Ok'],
+['belt','Squaring belt abnormalities','No'],
+['pack','Packing condition','Ok'],
+['pallet','Palletizing condition','Ok'],
+['free','Free damaged tiles accumulation',''],
+['dw','DW tiles accumulation',''],
+['hold','Hold pallets','No'],
+['other','Other special notes','No'],
+['h','Common'],
+['panagon','Panagon stock',''],
+['fork','Forklift','27, 31, 38 all forklifts ok.'],
+['heli','Heli pallet trucks',''],
+['mgv','MGV and AGV','']
+];
+const common=['panagon','fork','heli','mgv'];
+const blank=()=>({'02':{},'03':{},'04':{},'05':{},c:{}});
+let line='02',data=blank(),inc={},run={};
+try{const s=JSON.parse(localStorage.getItem('chk'));if(s){data={...blank(),...s.data};inc=s.inc||{};run=s.run||{}}}catch(e){}
+const withCommon=n=>inc[n]??(n===LINES.find(x=>run[x]));
+const today=()=>{const d=new Date();return [d.getDate(),d.getMonth()+1,d.getFullYear()].map(n=>String(n).padStart(2,'0')).join('.')};
+const store=k=>common.includes(k)?data.c:data[line];
+const val=(k,def,n=line)=>(common.includes(k)?data.c:data[n])[k]??(k==='date'?today():'');
+const save=()=>{try{localStorage.setItem('chk',JSON.stringify({data,inc,run}))}catch(e){}};
+const fields=()=>F.filter(x=>!x[3]||x[3]===line);
+function render(){
+  document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===line));
+  f.innerHTML='';
+  ran.checked=!!run[line];ranText.textContent=`Line ${line} ran today`;
+  for(const [k,label,def] of fields()){
+    if(k==='h'){
+      const h=document.createElement('h2');h.textContent=label;f.append(h);
+      if(label==='Common'){
+        const l=document.createElement('label');
+        l.innerHTML='<input type="checkbox" style="width:auto"> Add common section to this message';
+        const c=l.firstChild;c.id='inc';c.checked=withCommon(line);c.onchange=()=>{inc[line]=c.checked;save();show()};f.append(l);
+      }
+      continue;
+    }
+    const row=document.createElement('div');row.className='q';
+    const l=document.createElement('label');l.textContent=label;
+    const long=['free','dw','other','liner','mgv','panagon','heli'].includes(k);
+    const i=document.createElement(long?'textarea':'input');
+    if(long)i.rows=2;
+    if(['output','hours','eff'].includes(k))i.inputMode='decimal';
+    i.value=val(k,def);
+    i.oninput=()=>{store(k)[k]=i.value;if(!common.includes(k)&&k!=='date'){run[line]=true;ran.checked=true}save();show()};
+    l.append(i);row.append(l);
+    if(def==='Ok'){
+      const b=document.createElement('button');b.type='button';b.textContent='Ok';
+      b.onclick=()=>{i.value='Ok';i.oninput()};row.append(b);
+    }
+    f.append(row);
+  }
+  show();
+}
+function message(line){
+  const g=k=>{const x=F.find(a=>a[0]===k);return val(k,x[2],line).trim()||'-'};
+  const hrs=` (running hours - ${g('hours')} hours)`;
+  let t=`📋 Sorting Line ${line} Daily checklist - ${g('date')}
+
+Output - ${g('output')} sqm${hrs}
+Efficiency - ${g('eff')} %
+
+1. 🔍 Chipping condition
+* Suction Bed - ${g('suction')}
+${line==='05'?`* Upper conveyor - ${g('upper')}\n`:''}* Before squaring - ${g('before')}
+* After squaring - ${g('after')}
+* Divider and after packing - ${g('divider')}
+`;
+  ['liner','dust','belt','pack','pallet','free','dw','hold','other'].forEach((k,n)=>{
+    t+=`${n+2}. ${F.find(a=>a[0]===k)[1]} - ${g(k)}\n`});
+  if(withCommon(line))t+=`
+
+🔧 Common
+1. Panagon stock - ${g('panagon')}
+2. Forklift - ${g('fork')}
+3. Heli pallet trucks - ${g('heli')}
+4. MGV and AGV - ${g('mgv')}`;
+  return t.trim();
+}
+function show(){
+  const c=document.getElementById('inc');if(c)c.checked=withCommon(line);
+  out.innerHTML='';
+  const done=LINES.filter(n=>run[n]);
+  if(!done.length)out.textContent='No line marked as run yet. Tick “ran today” above.';
+  if(done.length>1){
+    const all=done.map(message).join('\n\n━━━━━━━━━━\n\n'),d=document.createElement('div'),b=document.createElement('button'),a=document.createElement('a');
+    d.className='send';d.style.margin='8px 0 20px';
+    b.textContent='Copy all lines';
+    b.onclick=async()=>{try{await navigator.clipboard.writeText(all);b.textContent='Copied all'}catch(e){const x=document.createElement('textarea');x.value=all;d.after(x);x.select();b.textContent='Selected, now copy'}};
+    a.textContent='WhatsApp all lines';a.target='_blank';a.rel='noopener';a.href='https://wa.me/?text='+encodeURIComponent(all);
+    d.append(b,a);out.append(d);
+  }
+  for(const n of done){
+    const t=message(n),p=document.createElement('pre'),d=document.createElement('div'),b=document.createElement('button'),a=document.createElement('a');
+    p.textContent=t;d.className='send';
+    b.textContent=`Copy line ${n}`;
+    b.onclick=async()=>{try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){getSelection().selectAllChildren(p);b.textContent='Selected, now copy'}};
+    a.textContent=`WhatsApp line ${n}`;a.target='_blank';a.rel='noopener';a.href='https://wa.me/?text='+encodeURIComponent(t);
+    d.append(b,a);out.append(p,d);
+  }
+}
+ran.onchange=()=>{run[line]=ran.checked;save();show()};
+allok.onclick=()=>{
+  for(const [k,,def] of fields())if(def&&k!=='h'&&!(store(k)[k]||'').trim())store(k)[k]=def;
+  run[line]=true;save();render();
+};
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{line=b.dataset.l;render()});
+let armed=false;
+reset.onclick=()=>{
+  if(!armed){armed=true;reset.textContent='Tap again to clear';setTimeout(()=>{armed=false;reset.textContent='New day (clear all lines)'},3000);return}
+  armed=false;reset.textContent='New day (clear all lines)';data=blank();inc={};run={};line='02';save();render();scrollTo(0,0);
+};
+render();
+</script>
+</body>
+</html>
