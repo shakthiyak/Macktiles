@@ -34,38 +34,52 @@ button,.btn{font-weight:600;cursor:pointer;text-decoration:none;display:inline-b
 details{margin-top:8px}
 ul{padding-left:18px;margin:6px 0}
 input[type=checkbox],input[type=radio]{flex:none}
-fieldset{border:1px solid var(--line);margin:8px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+
 .brand{font:700 1.3rem 'Barlow Condensed',sans-serif;color:var(--amb)}
-.mform{display:flex;flex-direction:column;gap:10px;margin:10px 0}
-.mform label{display:flex;flex-direction:column}
+
+
 textarea{font:inherit;width:100%;min-height:120px;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:4px}
 li{margin-bottom:8px}
 .wa{background:#25d366;color:#08331a;border-color:#25d366}
 #msg{min-height:1.4em;color:var(--red)}
-.mform{display:flex;flex-direction:column;gap:10px;margin:10px 0}
-.mform label{display:flex;flex-direction:column;font-weight:600}
+
+
 input:not([type=checkbox]),textarea{width:100%;max-width:100%;font-size:16px;min-height:46px;-webkit-appearance:none;appearance:none}
 button,summary{min-height:46px}summary{display:list-item;padding:10px 0;font-weight:600;cursor:pointer}
-fieldset{min-width:0;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}fieldset label{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:40px}fieldset input[type=checkbox]{width:22px;height:22px}
+
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:10px;align-items:start;margin-bottom:10px}.f{margin:0;min-width:0;overflow-wrap:anywhere}
 main{max-width:1200px}
 #msg{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;text-align:center;font-weight:600}#msg:not(:empty){background:var(--card);border:2px solid var(--red);padding:12px}
 @keyframes blink{50%{background:var(--red);color:#fff}}
 #alert .alert{animation:blink 1.4s step-end infinite}
-.mform{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:flex-end;max-width:520px}
-.mform>label{flex:1 1 130px;font-size:13px;font-weight:400}.mform>textarea,.mform>fieldset,.mform>details,.mform>div,.mform>strong,.mform>label:has(textarea){flex:1 1 100%}
-input:not([type=checkbox]),select,.mform input:not([type=checkbox]){min-height:38px;height:38px;font-size:16px;padding:4px 8px}
+
+
+
 select{width:100%;font-family:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
 textarea{min-height:64px;height:64px}
-button,summary,.mform>button{min-height:38px;height:auto;font-size:15px;padding:7px 11px}
+
 .st{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin:4px 0}.st .bar{margin:0}
 .hr{display:flex;gap:6px;margin-top:10px}.hr input{flex:1;min-width:0}.hr button{flex:none}
 .tabs{grid-template-columns:1fr 1fr}.tabs button{min-height:42px}
-.mform{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px}
-.mform>*,.mform>label:has(textarea){flex:none}
-.mform input:required:invalid,.mform select:required:invalid,.mform textarea:required:invalid{border:2px solid var(--red)}
+
+
+
 button:disabled{opacity:.4;cursor:not-allowed}
+
+.mform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;width:100%;max-width:560px;margin:12px 0 0;padding:12px;border:1px solid var(--line);border-radius:6px}
+.mform>*{grid-column:1/-1;min-width:0;margin:0}
+.mform>label{grid-column:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.mform>label.full,.mform>label:has(textarea){grid-column:1/-1}
+.mform input:not([type=checkbox]),.mform select{flex:none;width:100%;height:42px;min-height:42px;font-size:16px;padding:6px 10px;border-radius:4px}
+.mform textarea{width:100%;height:80px;font-size:16px}
+.mform>button{height:44px;width:100%}
+.mform h3{font-size:1.2rem;font-family:'Barlow Condensed',sans-serif;border-bottom:2px solid var(--yel);padding-bottom:4px}
+fieldset{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin:8px 0 0;min-width:0}
+fieldset legend{font-size:13px;font-weight:600}
+fieldset label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px}
+fieldset input[type=checkbox]{width:20px;height:20px;margin:0}
+@media(max-width:340px){.mform>label{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -158,21 +172,21 @@ function panel(id,f,kind){
   const[a,h]=field('Hour meter at service','number',f.now),[b,o]=who(),[c,d]=field('Date','date',today());
   const[doneSet,done]=checks('Work done (tick at least one) *',f.next||['Oil & filter']),[nextSet,next]=checks('Next service items',['Oil & filter']);
   doneSet.dataset.need='1';
-  const more=el('details');more.append(el('summary','Change date or next items'),c,nextSet);
-  p.append(a,b,doneSet,more,btn('Save service',()=>{const v=+h.value,n=o.value.trim();if(h.value===''||v<f.last)return say('Check the hour meter reading.');if(!n)return say('Enter the operator name.');keep(n);
+  const more=el('details');more.append(el('summary','Next service items'),nextSet);
+  b.className='full';p.append(el('h3','Service details'),a,c,b,doneSet,more,btn('Save service',()=>{const v=+h.value,n=o.value.trim();if(h.value===''||v<f.last)return say('Check the hour meter reading.');if(!n)return say('Enter the operator name.');keep(n);
    commit(id,{...f,now:Math.max(v,f.now),last:v,next:next(),log:[{date:d.value||today(),hours:v,items:done(),op:n},...(f.log||[])].slice(0,40)})}))
  }
  if(kind==='wash'){
   const[b,o]=who();
-  p.append(b,btn('Wash and greasing done',()=>{const n=o.value.trim();if(!n)return say('Enter the operator name.');keep(n);
+  b.className='full';p.append(el('h3','Wash and greasing'),b,btn('Wash and greasing done',()=>{const n=o.value.trim();if(!n)return say('Enter the operator name.');keep(n);
    commit(id,{...f,wash:today(),washBy:n,maint:[{date:today(),note:'Wash and greasing by '+n},...(f.maint||[])].slice(0,60)})}))
  }
  if(kind==='shop'){
   (f.maint||[]).forEach((x,k)=>{if(!x.out||x.back)return;const[a,r]=field(`Returned date for: ${x.note}`,'date',today());
-   p.append(a,btn('Forklift returned',()=>{if(!r.value||r.value<x.date)return say('Returned date cannot be before sent date.');commit(id,{...f,maint:f.maint.map((m,j)=>j===k?{...m,back:r.value}:m)})}))});
+   a.className='full';p.append(el('h3','Mark as returned'),a,btn('Forklift returned',()=>{if(!r.value||r.value<x.date)return say('Returned date cannot be before sent date.');commit(id,{...f,maint:f.maint.map((m,j)=>j===k?{...m,back:r.value}:m)})}))});
   const[a,t]=field('What is wrong / work done','area','','Type here'),[b,sd]=field('Sent date','date',today()),[c,rd]=field('Returned date (empty if still in workshop)','date','');
   const kl=el('label','Breakdown type'),ks=el('select');const none=el('option','Select type');none.value='';ks.append(none);TYPES.forEach(x=>ks.append(el('option',x)));ks.required=true;rd.required=false;kl.append(ks);
-  p.append(kl,a,b,c,btn('Save maintenance',()=>{const note=t.value.trim(),sent=sd.value||today();if(!note)return say('Type the maintenance details.');if(rd.value&&rd.value<sent)return say('Returned date cannot be before sent date.');
+  c.className='full';p.append(el('h3','New breakdown / maintenance'),kl,b,a,c,btn('Save maintenance',()=>{const note=t.value.trim(),sent=sd.value||today();if(!note)return say('Type the maintenance details.');if(rd.value&&rd.value<sent)return say('Returned date cannot be before sent date.');
    commit(id,{...f,maint:[{date:sent,note,type:ks.value,out:true,back:rd.value},...(f.maint||[])].slice(0,60)})}))
  }
  if(kind==='more'){
