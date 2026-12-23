@@ -62,6 +62,10 @@ button,summary,.mform>button{min-height:38px;height:auto;font-size:15px;padding:
 .st{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin:4px 0}.st .bar{margin:0}
 .hr{display:flex;gap:6px;margin-top:10px}.hr input{flex:1;min-width:0}.hr button{flex:none}
 .tabs{grid-template-columns:1fr 1fr}.tabs button{min-height:42px}
+.mform{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px}
+.mform>*,.mform>label:has(textarea){flex:none}
+.mform input:required:invalid,.mform select:required:invalid,.mform textarea:required:invalid{border:2px solid var(--red)}
+button:disabled{opacity:.4;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -130,9 +134,19 @@ const keep=n=>{try{localStorage.setItem('fl-op',n)}catch(e){}};
 function field(label,type,value,hint){
  const l=el('label',label),i=el(type==='area'?'textarea':'input');
  if(type!=='area')i.type=type;if(type==='number')i.inputMode='decimal';
- i.value=value??'';if(hint)i.placeholder=hint;l.append(i);return[l,i]
+ i.value=value??'';i.required=true;if(hint)i.placeholder=hint;l.append(i);return[l,i]
 }
 async function commit(id,data){dirty=false;delete opened[id];await save(id,data);render()}
+function guard(p){
+ let group=[];
+ [...p.children].forEach(ch=>{
+  if(ch.tagName==='BUTTON'&&ch.classList.contains('pri')){
+   const parts=group;group=[];
+   const ok=()=>parts.every(x=>[x,...x.querySelectorAll('input,select,textarea')].every(i=>!i.required||i.value.trim()!=='')&&(!x.dataset.need||x.querySelector('input:checked')||[...x.querySelectorAll('input:not([type=checkbox])')].some(i=>i.value.trim())));
+   const upd=()=>ch.disabled=!ok();p.addEventListener('input',upd);p.addEventListener('change',upd);upd()
+  }else group.push(ch)
+ })
+}
 function panel(id,f,kind){
  const p=el('div',null,'mform'),btn=(t,fn,c='pri')=>{const b=el('button',t,c);b.onclick=fn;return b};
  const who=()=>field('Operator name','text',lastName(),'Name');
@@ -142,7 +156,8 @@ function panel(id,f,kind){
  }
  if(kind==='service'){
   const[a,h]=field('Hour meter at service','number',f.now),[b,o]=who(),[c,d]=field('Date','date',today());
-  const[doneSet,done]=checks('Work done (tick)',f.next||['Oil & filter']),[nextSet,next]=checks('Next service items',['Oil & filter']);
+  const[doneSet,done]=checks('Work done (tick at least one) *',f.next||['Oil & filter']),[nextSet,next]=checks('Next service items',['Oil & filter']);
+  doneSet.dataset.need='1';
   const more=el('details');more.append(el('summary','Change date or next items'),c,nextSet);
   p.append(a,b,doneSet,more,btn('Save service',()=>{const v=+h.value,n=o.value.trim();if(h.value===''||v<f.last)return say('Check the hour meter reading.');if(!n)return say('Enter the operator name.');keep(n);
    commit(id,{...f,now:Math.max(v,f.now),last:v,next:next(),log:[{date:d.value||today(),hours:v,items:done(),op:n},...(f.log||[])].slice(0,40)})}))
@@ -156,18 +171,18 @@ function panel(id,f,kind){
   (f.maint||[]).forEach((x,k)=>{if(!x.out||x.back)return;const[a,r]=field(`Returned date for: ${x.note}`,'date',today());
    p.append(a,btn('Forklift returned',()=>{if(!r.value||r.value<x.date)return say('Returned date cannot be before sent date.');commit(id,{...f,maint:f.maint.map((m,j)=>j===k?{...m,back:r.value}:m)})}))});
   const[a,t]=field('What is wrong / work done','area','','Type here'),[b,sd]=field('Sent date','date',today()),[c,rd]=field('Returned date (empty if still in workshop)','date','');
-  const kl=el('label','Breakdown type'),ks=el('select');TYPES.forEach(x=>ks.append(el('option',x)));kl.append(ks);
+  const kl=el('label','Breakdown type'),ks=el('select');const none=el('option','Select type');none.value='';ks.append(none);TYPES.forEach(x=>ks.append(el('option',x)));ks.required=true;rd.required=false;kl.append(ks);
   p.append(kl,a,b,c,btn('Save maintenance',()=>{const note=t.value.trim(),sent=sd.value||today();if(!note)return say('Type the maintenance details.');if(rd.value&&rd.value<sent)return say('Returned date cannot be before sent date.');
    commit(id,{...f,maint:[{date:sent,note,type:ks.value,out:true,back:rd.value},...(f.maint||[])].slice(0,60)})}))
  }
  if(kind==='more'){
-  p.append(btn('Download PDF report',()=>report(f)),el('strong','Service history'));
+  p.append(btn('👁 View PDF',()=>report(f,'view')),btn('📤 Share PDF',()=>report(f,'share')),btn('⬇ Download PDF',()=>report(f,'save')),el('strong','Service history'));
   (f.log||[]).forEach(x=>p.append(el('div',`${x.date}: ${x.hours} h. ${(x.items||[]).join(', ')}${x.op?'. Operator: '+x.op:''}`)));
   p.append(el('strong','Maintenance records'));
   (f.maint||[]).forEach(x=>p.append(el('div',x.out?`${x.note}. Sent ${x.date}. ${x.back?'Returned '+x.back:'Not returned'} (${days(x.date,x.back||today())} days)`:x.date+': '+x.note)));
   let sure=false;const del=btn('Remove forklift',()=>{if(!sure){sure=true;del.textContent='Tap again to remove';return}dirty=false;remove(id)},'');p.append(del)
  }
- return p
+ guard(p);return p
 }
 function card(id,f){
  const[c,label]=status(f),d=el('article',null,'f');d.style.setProperty('--c',c);
@@ -180,11 +195,12 @@ function card(id,f){
  const show=()=>{body.replaceChildren();if(opened[id])body.append(panel(id,f,opened[id]));[...tabs.children].forEach(b=>b.classList.toggle('pri',b.dataset.k===opened[id]))};
  [['service','🔧 Service done'],['wash','🚿 Wash done'],['shop','🛠️ Breakdown'],['more','📄 History / PDF']].forEach(([k,n])=>{const b=el('button',n);b.dataset.k=k;b.onclick=()=>{if(opened[id]===k)delete opened[id];else opened[id]=k;dirty=false;say('');show()};tabs.append(b)});
  const hr=el('div',null,'hr'),hi=el('input'),hb=el('button','Update hours','pri');hi.type='number';hi.inputMode='decimal';hi.placeholder='New hour meter';hi.setAttribute('aria-label','New hour meter reading for '+f.name);
+ hb.disabled=true;hi.oninput=()=>hb.disabled=hi.value==='';
  hb.onclick=()=>{const v=+hi.value;if(hi.value===''||v<f.last)return say('Enter a reading of at least '+f.last+' h.');hi.blur();commit(id,{...f,now:v,reads:[{date:today(),hours:v},...(f.reads||[])].slice(0,120)})};
  hr.append(hi,hb);d.append(hr,tabs,body);show();return d
 }
 let waiting=false,dl=null;
-async function report(f){
+async function report(f,mode){
  if(!dl||!window.jspdf)return say('PDF is still loading, try again.');
  const doc=new window.jspdf.jsPDF(),L=14,W=182,RED=[170,34,47];let y;
  const img=$('logo');doc.addImage(img.src,'PNG',L,10,26*img.naturalWidth/img.naturalHeight,26);
@@ -205,7 +221,12 @@ async function report(f){
  table([['Date',26],['Hours',20],['Work done',96],['Operator',40]],(f.log||[]).length?f.log.map(x=>[x.date,x.hours,(x.items||[]).join(', ')||'-',x.op||'-']):[['-','-','No records','-']]);
  title('Maintenance records');
  table([['Date / sent',28],['Returned',28],['Days',14],['Details',112]],(f.maint||[]).length?f.maint.map(x=>[x.date,x.out?x.back||'In workshop':'-',x.out?days(x.date,x.back||today()):'-',x.note]):[['-','-','-','No records']]);
- try{await dl.save({filename:f.name.replace(/[^\w.-]+/g,'_')+'-report.pdf',data:doc.output('blob')})}catch(e){say('PDF was not saved.')}
+ const name=f.name.replace(/[^\w.-]+/g,'_')+'-report.pdf',data=doc.output('blob');
+ if(mode==='view'){const u=URL.createObjectURL(data);if(!window.open(u,'_blank'))location.href=u;return}
+ if(mode==='share'){const file=new File([data],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Forklift report '+f.name})}catch(e){if(e.name!=='AbortError')say('Could not share. Use Download PDF.')}return}
+  say('Sharing is not supported here. PDF downloaded instead.')}
+ try{await dl.save({filename:name,data})}catch(e){say('PDF was not saved.')}
 }
 function render(){
  if(dirty)return;
@@ -235,7 +256,7 @@ $('add').onclick=()=>{
  if(!name||now===''||last===''||!(int>0)||+last>+now)return say('Fill all fields. Last service hours cannot exceed the meter.');
  if(!ready)return say('Still loading, try again.');
  save('f'+Date.now(),{name,now:+now,last:+last,int,log:[]});
- $('aName').value=$('aNow').value=$('aLast').value=''
+ $('aName').value=$('aNow').value=$('aLast').value='';$('add').disabled=true
 };
 const API='https://script.google.com/macros/s/AKfycbwJbFAOX3bVrSOzVnyFHL9j81_z3emUiduxtnr96i-lEHq8fzPFvuLwVAYp2AEZFIsZQQ/exec';
 dl={save:async({filename,data})=>{const a=el('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}};
@@ -259,6 +280,8 @@ async function load(){
 load();setInterval(load,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 $('list').addEventListener('input',()=>dirty=true);
+['aName','aNow','aLast','aInt'].forEach(i=>$(i).required=true);
+guard($('add').parentNode);
 </script>
 </body>
 </html>
