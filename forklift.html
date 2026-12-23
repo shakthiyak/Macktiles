@@ -42,6 +42,24 @@ textarea{font:inherit;width:100%;min-height:120px;padding:10px;border:1px solid 
 li{margin-bottom:8px}
 .wa{background:#25d366;color:#08331a;border-color:#25d366}
 #msg{min-height:1.4em;color:var(--red)}
+.mform{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.mform label{display:flex;flex-direction:column;font-weight:600}
+input:not([type=checkbox]),textarea{width:100%;max-width:100%;font-size:16px;min-height:46px;-webkit-appearance:none;appearance:none}
+button,summary{min-height:46px}summary{display:list-item;padding:10px 0;font-weight:600;cursor:pointer}
+fieldset{min-width:0;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}fieldset label{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:40px}fieldset input[type=checkbox]{width:22px;height:22px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:10px;align-items:start;margin-bottom:10px}.f{margin:0;min-width:0;overflow-wrap:anywhere}
+main{max-width:1200px}
+#msg{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;text-align:center;font-weight:600}#msg:not(:empty){background:var(--card);border:2px solid var(--red);padding:12px}
+@keyframes blink{50%{background:var(--red);color:#fff}}
+#alert .alert{animation:blink 1.4s step-end infinite}
+.mform{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:flex-end;max-width:520px}
+.mform>label{flex:1 1 130px;font-size:13px;font-weight:400}.mform>textarea,.mform>fieldset,.mform>details,.mform>div,.mform>strong,.mform>label:has(textarea){flex:1 1 100%}
+input:not([type=checkbox]),select,.mform input:not([type=checkbox]){min-height:38px;height:38px;font-size:16px;padding:4px 8px}
+select{width:100%;font-family:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+textarea{min-height:64px;height:64px}
+button,summary,.mform>button{min-height:38px;height:auto;font-size:15px;padding:7px 11px}
+.st{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin:4px 0}.st .bar{margin:0}
 </style>
 </head>
 <body>
@@ -55,17 +73,15 @@ li{margin-bottom:8px}
 </section>
 <div id="shop"></div>
 <div id="alert"></div>
+<details id="stats"><summary>Analysis: usage and breakdowns</summary><div id="statbody"></div></details>
 <div id="msg" role="status"></div>
 <div id="list"></div>
-<h2>Add forklift</h2>
-<div class="row">
-<input id="aName" placeholder="Forklift no / name">
-<input id="aNow" type="number" inputmode="decimal" placeholder="Hour meter now">
-<input id="aLast" type="number" inputmode="decimal" placeholder="Hours at last service">
-<input id="aInt" type="number" inputmode="decimal" value="250" aria-label="Service interval in hours">
-<button class="pri" id="add">Add forklift</button>
-</div>
-<p><small>Interval default 250 h. “Due soon” shows when 50 h or less remain.</small></p>
+<details id="addbox"><summary>+ Add forklift</summary><div class="mform">
+<label>Forklift no<input id="aName" placeholder="FL.38"></label>
+<label>Hour meter now<input id="aNow" type="number" inputmode="decimal"></label>
+<label>Hours at last service<input id="aLast" type="number" inputmode="decimal"></label>
+<label>Service every (hours)<input id="aInt" type="number" inputmode="decimal" value="250"></label>
+<button class="pri" id="add">Add forklift</button></div></details>
 </main>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -92,49 +108,78 @@ async function save(id,data){
 async function remove(id){
  try{if(col)await col.doc(id).delete();else await save(id,null)}catch(e){say('Not removed. Check your edit access.')}
 }
+let dirty=false;
+const TYPES=['Engine','Hydraulic','Transmission','Tyre','Brake','Electrical','Mast / fork','Other'];
+function stats(){
+ const box=$('statbody'),fl=Object.values(items);box.replaceChildren();
+ const chart=(title,rows)=>{box.append(el('strong',title));if(!rows.length)return box.append(el('div','Not enough data yet'));
+  rows.sort((a,b)=>b[1]-a[1]);const max=rows[0][1]||1;
+  rows.forEach(([n,v,t])=>{const d=el('div',null,'st'),bar=el('div',null,'bar'),i=el('i');i.style.width=v/max*100+'%';i.style.background='var(--yel)';bar.append(i);d.append(el('span',n),bar,el('small',t));box.append(d)})};
+ const run=[],bd=[],types={};
+ fl.forEach(f=>{const pts=[...(f.log||[]),...(f.reads||[])].sort((a,b)=>a.date.localeCompare(b.date)||a.hours-b.hours);
+  if(pts.length>1){const a=pts[0],z=pts[pts.length-1],n=days(a.date,z.date),h=z.hours-a.hours;if(n>0&&h>=0)run.push([f.name,h/n,(h/n).toFixed(1)+' h/day'])}
+  const m=(f.maint||[]).filter(x=>x.out);
+  if(m.length){bd.push([f.name,m.length,m.length+' times, '+m.reduce((t,x)=>t+days(x.date,x.back||today()),0)+' days']);m.forEach(x=>types[x.type||'Other']=(types[x.type||'Other']||0)+1)}});
+ chart('Most used forklifts',run);chart('Most breakdowns',bd);chart('Most common breakdown type',Object.entries(types).map(([n,v])=>[n,v,v+' times']))
+}
+const opened={};
+const lastName=()=>{try{return localStorage.getItem('fl-op')||''}catch(e){return''}};
+const keep=n=>{try{localStorage.setItem('fl-op',n)}catch(e){}};
+function field(label,type,value,hint){
+ const l=el('label',label),i=el(type==='area'?'textarea':'input');
+ if(type!=='area')i.type=type;if(type==='number')i.inputMode='decimal';
+ i.value=value??'';if(hint)i.placeholder=hint;l.append(i);return[l,i]
+}
+async function commit(id,data){dirty=false;delete opened[id];await save(id,data);render()}
+function panel(id,f,kind){
+ const p=el('div',null,'mform'),btn=(t,fn,c='pri')=>{const b=el('button',t,c);b.onclick=fn;return b};
+ const who=()=>field('Operator name','text',lastName(),'Name');
+ if(kind==='hours'){
+  const[a,h]=field('Hour meter now','number','',String(f.now));
+  p.append(a,btn('Save hours',()=>{const v=+h.value;if(h.value===''||v<f.last)return say('Enter a reading of at least '+f.last+' h.');commit(id,{...f,now:v,reads:[{date:today(),hours:v},...(f.reads||[])].slice(0,120)})}))
+ }
+ if(kind==='service'){
+  const[a,h]=field('Hour meter at service','number',f.now),[b,o]=who(),[c,d]=field('Date','date',today());
+  const[doneSet,done]=checks('Work done (tick)',f.next||['Oil & filter']),[nextSet,next]=checks('Next service items',['Oil & filter']);
+  const more=el('details');more.append(el('summary','Change date or next items'),c,nextSet);
+  p.append(a,b,doneSet,more,btn('Save service',()=>{const v=+h.value,n=o.value.trim();if(h.value===''||v<f.last)return say('Check the hour meter reading.');if(!n)return say('Enter the operator name.');keep(n);
+   commit(id,{...f,now:Math.max(v,f.now),last:v,next:next(),log:[{date:d.value||today(),hours:v,items:done(),op:n},...(f.log||[])].slice(0,40)})}))
+ }
+ if(kind==='wash'){
+  const[b,o]=who();
+  p.append(b,btn('Wash and greasing done',()=>{const n=o.value.trim();if(!n)return say('Enter the operator name.');keep(n);
+   commit(id,{...f,wash:today(),washBy:n,maint:[{date:today(),note:'Wash and greasing by '+n},...(f.maint||[])].slice(0,60)})}))
+ }
+ if(kind==='shop'){
+  (f.maint||[]).forEach((x,k)=>{if(!x.out||x.back)return;const[a,r]=field(`Returned date for: ${x.note}`,'date',today());
+   p.append(a,btn('Forklift returned',()=>{if(!r.value||r.value<x.date)return say('Returned date cannot be before sent date.');commit(id,{...f,maint:f.maint.map((m,j)=>j===k?{...m,back:r.value}:m)})}))});
+  const[a,t]=field('What is wrong / work done','area','','Type here'),[b,sd]=field('Sent date','date',today()),[c,rd]=field('Returned date (empty if still in workshop)','date','');
+  const kl=el('label','Breakdown type'),ks=el('select');TYPES.forEach(x=>ks.append(el('option',x)));kl.append(ks);
+  p.append(kl,a,b,c,btn('Save maintenance',()=>{const note=t.value.trim(),sent=sd.value||today();if(!note)return say('Type the maintenance details.');if(rd.value&&rd.value<sent)return say('Returned date cannot be before sent date.');
+   commit(id,{...f,maint:[{date:sent,note,type:ks.value,out:true,back:rd.value},...(f.maint||[])].slice(0,60)})}))
+ }
+ if(kind==='more'){
+  p.append(btn('Download PDF report',()=>report(f)),el('strong','Service history'));
+  (f.log||[]).forEach(x=>p.append(el('div',`${x.date}: ${x.hours} h. ${(x.items||[]).join(', ')}${x.op?'. Operator: '+x.op:''}`)));
+  p.append(el('strong','Maintenance records'));
+  (f.maint||[]).forEach(x=>p.append(el('div',x.out?`${x.note}. Sent ${x.date}. ${x.back?'Returned '+x.back:'Not returned'} (${days(x.date,x.back||today())} days)`:x.date+': '+x.note)));
+  let sure=false;const del=btn('Remove forklift',()=>{if(!sure){sure=true;del.textContent='Tap again to remove';return}dirty=false;remove(id)},'');p.append(del)
+ }
+ return p
+}
 function card(id,f){
- const [c,label]=status(f),d=el('article',null,'f');d.style.setProperty('--c',c);
+ const[c,label]=status(f),d=el('article',null,'f');d.style.setProperty('--c',c);
  const t=el('div',null,'top');t.append(el('h2',f.name),el('span',label,'state'));
  const bar=el('div',null,'bar'),i=el('i');i.style.width=Math.max(0,Math.min(100,(f.now-f.last)/f.int*100))+'%';bar.append(i);
- const info=el('small',`Meter ${f.now} h. Last service ${f.last} h. Next service ${f.last+f.int} h.`);
- const plan=el('div',`Next service items: ${(f.next||[]).join(', ')||'not set'}`);
- const form=el('details'),[doneSet,doneItems]=checks('Done in this service',f.next||[]),[nextSet,nextItems]=checks('Do at next service',['Oil & filter']);
- const when=el('input');when.type='date';when.value=today();when.setAttribute('aria-label','Service date');
- form.append(el('summary','Service date and checklist'),when,doneSet,nextSet);
- const row=el('div',null,'row'),inp=el('input');inp.type='number';inp.placeholder='New meter reading';
- const up=el('button','Update hours'),done=el('button','Mark serviced','pri');
- const val=()=>inp.value===''?null:Number(inp.value);
- up.onclick=()=>{const v=val();if(v==null||v<f.last)return say('Enter a reading of at least '+f.last+' h.');inp.value='';inp.blur();save(id,{...f,now:v})};
- let armed=false;
- done.onclick=()=>{const v=val()??f.now;if(v<f.last)return say('Reading is below the last service.');
-  const who=op.value.trim();if(!who)return say('Enter the operator name first.');
-  if(!armed){armed=true;done.textContent='Confirm service at '+v+' h';return}
-  inp.value='';inp.blur();save(id,{...f,now:Math.max(v,f.now),last:v,next:nextItems(),log:[{date:when.value||today(),hours:v,items:doneItems(),op:who},...(f.log||[])].slice(0,40)})};
- const op=el('input');op.placeholder='Operator name (for service)';
- row.append(inp,up,op,done);
- const det=el('details'),ul=el('ul');det.append(el('summary','Service history'),ul);
- (f.log||[]).forEach(x=>ul.append(el('li',`${x.date}: ${x.hours} h. ${(x.items||[]).join(', ')}${x.op?'. Operator: '+x.op:''}`)));
- if(!(f.log||[]).length)ul.append(el('li','No services recorded yet'));
- const del=el('button','Remove forklift');let sure=false;
- del.onclick=()=>{if(!sure){sure=true;del.textContent='Tap again to remove';return}remove(id)};
- det.append(del);const wash=el('div',null,'row'),wt=el('strong',washDue(f)?'Wash and greasing pending this week (due Monday)':'Wash and greasing done on '+f.wash+(f.washBy?' by '+f.washBy:''));wt.style.color=washDue(f)?'var(--red)':'var(--grn)';wash.append(wt);
- if(washDue(f)){const wb=el('button','Mark wash and greasing done','pri');const wn=el('input');wn.placeholder='Operator name (wash)';wash.append(wn);
-  wb.onclick=()=>{const who=wn.value.trim();if(!who)return say('Enter the wash operator name.');wn.value='';wn.blur();wb.blur();save(id,{...f,wash:today(),washBy:who,maint:[{date:today(),note:'Wash and greasing by '+who},...(f.maint||[])].slice(0,60)})};wash.append(wb)}
- const mnt=el('details'),mr=el('div',null,'mform'),md=el('input'),mn=el('textarea'),mb=el('button','Save maintenance'),ml=el('ul');md.type='date';md.value=today();const rd=el('input');rd.type='date';const lab=(t,i)=>{const l=el('label',t+' ');l.append(i);return l};mn.placeholder='Type maintenance or repair done';
- mb.onclick=()=>{const note=mn.value.trim();if(!note)return say('Type the maintenance details first.');mn.value='';mn.blur();mb.blur();const sent=md.value||today();if(rd.value&&rd.value<sent)return say('Returned date cannot be before sent date.');save(id,{...f,maint:[{date:sent,note,out:true,back:rd.value},...(f.maint||[])].slice(0,60)})};
- mr.append(mn,lab('Sent date',md),lab('Returned date (leave empty if not back)',rd),mb);
- (f.maint||[]).forEach((x,k)=>{if(!x.out)return ml.append(el('li',x.date+': '+x.note));
-  const li=el('li',`${x.note}. Sent ${x.date}. `+(x.back?`Returned ${x.back} (${days(x.date,x.back)} days).`:`Not returned yet (${days(x.date,today())} days). `));
-  if(!x.back){const r=el('input'),rb=el('button','Mark returned');r.type='date';r.value=today();r.setAttribute('aria-label','Returned date');
-   rb.onclick=()=>{if(!r.value||r.value<x.date)return say('Returned date cannot be before sent date.');r.blur();rb.blur();save(id,{...f,maint:f.maint.map((m,j)=>j===k?{...m,back:r.value}:m)})};li.append(r,rb);
-   const s=el('strong','In maintenance since '+x.date+': '+x.note);s.style.width='100%';wash.prepend(s)}
-  ml.append(li)});mnt.append(el('summary','Maintenance records'),mr,ml);
- mnt.open=opened.has(id);mnt.ontoggle=()=>mnt.open?opened.add(id):opened.delete(id);
- const pdf=el('button','Download PDF report');pdf.onclick=()=>report(f);
- d.append(t,bar,info,plan,wash,row,form,mnt,det,pdf);return d
+ d.append(t,bar,el('small',`Meter ${f.now} h. Next service ${f.last+f.int} h: ${(f.next||[]).join(', ')||'not set'}`));
+ (f.maint||[]).filter(x=>x.out&&!x.back).forEach(x=>d.append(el('div',`In workshop ${days(x.date,today())} days: ${x.note}`,'state')));
+ const w=el('div',washDue(f)?'Wash and greasing pending':'Washed '+f.wash+(f.washBy?' by '+f.washBy:''));w.style.color=washDue(f)?'var(--red)':'var(--grn)';d.append(w);
+ const tabs=el('div',null,'tabs'),body=el('div');
+ const show=()=>{body.replaceChildren();if(opened[id])body.append(panel(id,f,opened[id]));[...tabs.children].forEach(b=>b.classList.toggle('pri',b.dataset.k===opened[id]))};
+ [['hours','Hours'],['service','Service'],['wash','Wash'],['shop','Workshop'],['more','PDF / History']].forEach(([k,n])=>{const b=el('button',n);b.dataset.k=k;b.onclick=()=>{if(opened[id]===k)delete opened[id];else opened[id]=k;dirty=false;say('');show()};tabs.append(b)});
+ d.append(tabs,body);show();return d
 }
 let waiting=false,dl=null;
-const opened=new Set();
 async function report(f){
  if(!dl||!window.jspdf)return say('PDF is still loading, try again.');
  const doc=new window.jspdf.jsPDF(),L=14,W=182,RED=[170,34,47];let y;
@@ -159,7 +204,8 @@ async function report(f){
  try{await dl.save({filename:f.name.replace(/[^\w.-]+/g,'_')+'-report.pdf',data:doc.output('blob')})}catch(e){say('PDF was not saved.')}
 }
 function render(){
- if(document.activeElement&&document.activeElement.closest('#list')&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)){waiting=true;return}
+ if(dirty)return;
+ setTimeout(stats);
  const all=Object.entries(items).sort((a,b)=>left(a[1])-left(b[1])),n=[0,0,0];
  all.forEach(([,f])=>n[status(f)[2]]++);
  $('nO').textContent=n[0];$('nD').textContent=n[1];const shop=all.flatMap(([,f])=>(f.maint||[]).filter(x=>x.out&&!x.back).map(x=>`${f.name}: ${x.note} (sent ${x.date}, ${days(x.date,today())} days)`));
@@ -208,6 +254,7 @@ async function load(){
 }
 load();setInterval(load,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+$('list').addEventListener('input',()=>dirty=true);
 </script>
 </body>
 </html>
