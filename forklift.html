@@ -60,6 +60,8 @@ select{width:100%;font-family:inherit;background:var(--card);color:var(--ink);bo
 textarea{min-height:64px;height:64px}
 button,summary,.mform>button{min-height:38px;height:auto;font-size:15px;padding:7px 11px}
 .st{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin:4px 0}.st .bar{margin:0}
+.hr{display:flex;gap:6px;margin-top:10px}.hr input{flex:1;min-width:0}.hr button{flex:none}
+.tabs{grid-template-columns:1fr 1fr}.tabs button{min-height:42px}
 </style>
 </head>
 <body>
@@ -176,8 +178,10 @@ function card(id,f){
  const w=el('div',washDue(f)?'Wash and greasing pending':'Washed '+f.wash+(f.washBy?' by '+f.washBy:''));w.style.color=washDue(f)?'var(--red)':'var(--grn)';d.append(w);
  const tabs=el('div',null,'tabs'),body=el('div');
  const show=()=>{body.replaceChildren();if(opened[id])body.append(panel(id,f,opened[id]));[...tabs.children].forEach(b=>b.classList.toggle('pri',b.dataset.k===opened[id]))};
- [['hours','Hours'],['service','Service'],['wash','Wash'],['shop','Workshop'],['more','PDF / History']].forEach(([k,n])=>{const b=el('button',n);b.dataset.k=k;b.onclick=()=>{if(opened[id]===k)delete opened[id];else opened[id]=k;dirty=false;say('');show()};tabs.append(b)});
- d.append(tabs,body);show();return d
+ [['service','🔧 Service done'],['wash','🚿 Wash done'],['shop','🛠️ Breakdown'],['more','📄 History / PDF']].forEach(([k,n])=>{const b=el('button',n);b.dataset.k=k;b.onclick=()=>{if(opened[id]===k)delete opened[id];else opened[id]=k;dirty=false;say('');show()};tabs.append(b)});
+ const hr=el('div',null,'hr'),hi=el('input'),hb=el('button','Update hours','pri');hi.type='number';hi.inputMode='decimal';hi.placeholder='New hour meter';hi.setAttribute('aria-label','New hour meter reading for '+f.name);
+ hb.onclick=()=>{const v=+hi.value;if(hi.value===''||v<f.last)return say('Enter a reading of at least '+f.last+' h.');hi.blur();commit(id,{...f,now:v,reads:[{date:today(),hours:v},...(f.reads||[])].slice(0,120)})};
+ hr.append(hi,hb);d.append(hr,tabs,body);show();return d
 }
 let waiting=false,dl=null;
 async function report(f){
