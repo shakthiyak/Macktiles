@@ -525,7 +525,7 @@ if(!$('date').value)$('date').value=today();if(!$('risk').value)$('risk').value=
 const num=id=>parseFloat($(id).value)||0,val=id=>$(id).value.trim();
 function calc(){
  const lines=L.map(n=>{const z=val('s'+n).split('x'),area=(z[0]*z[1])/1e4||0,target=num('m'+n)*60*num('h'+n)*area,day=num('d'+n),night=num('n'+n),out=day+night,dt=DT.map((_,i)=>num('x'+n+i));
-  return{n,size:val('s'+n)||'-',ch:val('c'+n),target,day,night,out,eff:target?out/target*100:null,dt,dtTot:sum(dt,x=>x)}});
+  return{n,size:val('s'+n)||'-',pcs:num('m'+n),hrs:num('h'+n),ch:val('c'+n),target,day,night,out,eff:target?out/target*100:null,dt,dtTot:sum(dt,x=>x)}});
  const chans=CHS.map((nm,i)=>{const ls=lines.filter(l=>l.ch===nm),out=sum(ls,l=>l.out),kiln=num(i?'kil':'kiu');return{nm,lines:ls.map(l=>'0'+l.n).join(', ')||'-',kiln,out,eff:kiln?out/kiln*100:null}});
  const day=sum(lines,l=>l.day),night=sum(lines,l=>l.night),sorted=day+night,kiln=sum(chans,c=>c.kiln);
  const tl=lines.filter(l=>l.target),tT=sum(tl,l=>l.target);
@@ -620,7 +620,7 @@ $('pdf').onclick=()=>{try{$('st').textContent='Creating PDF...';render();const R
  box(86,y+74,1074,16,'#e3eae9');box(86,y+74,1074*Math.min(W2.pan/R2.risk,1),16,col);y+=112;
  head('Kiln channels (SQM)');table(['Channel','Lines','Kiln','Sorted','Efficiency'],[200,260,220,220,220],[...R2.chans.map(c=>[{t:c.nm,c:CC[c.nm]},c.lines,f2(c.kiln),f2(c.out),pcnt(c.eff)]),['Total','',f2(R2.kiln),f2(R2.sorted),pcnt(R2.sortEff)]]);
  head('Line efficiency');R2.lines.forEach(l=>{need(46);tx('Line 0'+l.n,60,y+28,22);box(190,y+6,860,30,'#e3eae9');box(190,y+6,860*Math.min(l.eff||0,100)/100,30,l.ch?CC[l.ch]:G);tx(pcnt(l.eff),1180,y+30,22,K,'bold','right');y+=46});
- head('Production (SQM)');table(['Line','Size (cm)','Target','Day','Night','Total'],[180,180,190,190,190,190],[...R2.lines.map(l=>['Line 0'+l.n,l.size,l.target?f2(l.target):'-',f2(l.day),f2(l.night),f2(l.out)]),['Total','','',f2(R2.day),f2(R2.night),f2(R2.sorted)]]);
+ head('Production (SQM)');table(['Line','Size (cm)','Run hrs','Pcs/min','Target','Day','Night','Total'],[120,130,120,120,180,150,150,150],[...R2.lines.map(l=>['Line 0'+l.n,l.size,l.hrs?f2(l.hrs):'-',l.pcs?f2(l.pcs):'-',l.target?f2(l.target):'-',f2(l.day),f2(l.night),f2(l.out)]),['Total','',f2(sum(R2.lines,l=>l.hrs)),'','',f2(R2.day),f2(R2.night),f2(R2.sorted)]]);
  head('Downtime (minutes)');table(['Line',...DT,'Total'],[180,188,188,188,188,188],R2.lines.map(l=>['Line 0'+l.n,...l.dt.map(f2),f2(l.dtTot)]));
  need(70+34*(W2.rows.length+4));head('Closing WIP');table(['Kiln','Tile code','Layers','Pancons','Total layers','SQM'],[150,260,150,150,190,220],[...W2.rows.map(r=>[{t:r.k,c:CC[r.k]},r.c||'-',f2(r.l),f2(r.q),f2(r.tl),f2(r.s)]),...CHS.map(K=>[{t:K,c:CC[K]},'Subtotal','',f2(W2.A[K].q),f2(W2.A[K].l),f2(W2.A[K].s)]),['Total','','',f2(W2.pan),f2(W2.layers),f2(W2.sqm)]]);
  const nr=W2.rows.filter(r=>r.n);if(nr.length){y+=14;need(60);tx('Remarks by tile code',60,y+26,24,G,'bold');y+=44;nr.forEach(r=>{g.font='22px system-ui,sans-serif';let cur='';const out=[];(`${r.c||'-'} (${r.k}): ${r.n}`).split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>1100){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);out.forEach(l=>{need(32);tx(l,60,y+24);y+=32});y+=6})}
@@ -640,22 +640,37 @@ function dayRecord(){render();const Rr=R,w=Rr.wip;return{date:Rr.date,ts:Date.no
  ch:Rr.chans.map(c=>({nm:c.nm,kiln:c.kiln,out:c.out})),lines:Rr.lines.map(l=>({n:l.n,out:l.out,target:l.target,dt:l.dt,dtTot:l.dtTot})),dtTot:Rr.dtTot,pan:w.pan,sqm:w.sqm,empty:w.empty,level:Rr.level,risk:Rr.risk}}}
 const MASTER_URL='https://script.google.com/macros/s/AKfycbwDkpidaTD8BmwzKslGjtjqB-MjKvmkFDoTDe4H2IZ2Rfi3G24nL74HfDWwv0dXAuG-/exec'; // paste your Google Sheet Web app URL between the quotes so nobody has to paste it
 const GKEY='sortrep_url';let GURL=MASTER_URL;if(!GURL){try{GURL=localStorage.getItem(GKEY)||''}catch(e){}}
-$('setup').hidden=!!MASTER_URL;$('gsu').value=GURL;$('gsu').oninput=()=>{GURL=$('gsu').value.trim();try{localStorage.setItem(GKEY,GURL)}catch(e){}};
-async function sendSheet(rec,leaving){if(!GURL)return{ok:false,msg:''};const s=rec.s,row=[s.upK,s.loK,s.kiln,s.day,s.night,s.sorted,s.kiln?+(s.sorted/s.kiln*100).toFixed(2):'',s.dtTot,s.pan,s.empty==null?'':s.empty,s.sqm,...L.map(n=>{const l=s.lines.find(x=>x.n===n);return l?l.out:''})];
+$('gsu').value=GURL;$('gsu').oninput=()=>{GURL=$('gsu').value.trim();try{localStorage.setItem(GKEY,GURL)}catch(e){}};
+const FORM_LINK=''; // paste the pre-filled link of your Google Form between the quotes (works when script.google.com is blocked)
+const CSV_URL='';   // paste the "Publish to web" CSV link of the Daily sheet between the quotes
+const FORM=(()=>{const m=/\/forms\/d\/e\/([^\/?#]+)/.exec(FORM_LINK),e=/entry\.(\d+)/.exec(FORM_LINK);return m&&e?{url:'https://docs.google.com/forms/d/e/'+m[1]+'/formResponse',key:'entry.'+e[1]}:null})();
+const DOCS=!!(FORM&&CSV_URL);
+const hasSync=()=>DOCS||!!GURL;
+function parseCsv(tx){const rows=[];let row=[],cur='',q=false;for(let i=0;i<tx.length;i++){const c=tx[i];if(q){if(c==='"'){if(tx[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"')q=true;else if(c===','){row.push(cur);cur=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&tx[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=c}if(cur!==''||row.length){row.push(cur);rows.push(row)}return rows}
+function parseRecords(tx){const rows=parseCsv(tx),out=[],hdr=rows[0]||[];let ji=hdr.indexOf('JSON');if(ji<0)ji=17;rows.slice(1).forEach(r=>{try{const o=JSON.parse(r[ji]);if(o&&o.date&&o.s&&o.state)out.push(o)}catch(e){}});return out}
+async function postForm(obj){const b=new URLSearchParams();b.set(FORM.key,JSON.stringify(obj));await fetch(FORM.url,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()})}
+const TKEY='sortrep_tomb',tombs=()=>{try{return JSON.parse(localStorage.getItem(TKEY))||{}}catch(e){return{}}};
+const setTomb=(d,on)=>{const t=tombs();if(on)t[d]=Date.now();else delete t[d];try{localStorage.setItem(TKEY,JSON.stringify(t))}catch(e){}};
+const tombed=x=>{const tb=tombs()[x.date];return tb&&Date.now()-tb<9e5&&(x.ts||0)<tb};
+async function pullAll(){try{if(DOCS){const r=await fetch(CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return parseRecords(await r.text())}
+ if(!GURL)return null;const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();return Array.isArray(o)?o:null}catch(e){return null}}
+$('setup').hidden=!!MASTER_URL||DOCS;
+async function sendSheet(rec,leaving){if(!hasSync())return{ok:false,msg:''};const s=rec.s,row=[s.upK,s.loK,s.kiln,s.day,s.night,s.sorted,s.kiln?+(s.sorted/s.kiln*100).toFixed(2):'',s.dtTot,s.pan,s.empty==null?'':s.empty,s.sqm,...L.map(n=>{const l=s.lines.find(x=>x.n===n);return l?l.out:''})];
  const body=JSON.stringify({date:rec.date,row,rec,by:(()=>{try{return JSON.parse(rec.state).exec||''}catch(e){return ''}})()}),hd={'Content-Type':'text/plain;charset=utf-8'};
+ if(DOCS){try{await postForm(JSON.parse(body));setTomb(rec.date,false);return{ok:null,msg:'sent to Google. It can take about a minute to show in the Sheet.'}}catch(e){return{ok:false,msg:'could not reach docs.google.com. Check your internet.'}}}
  if(!leaving){try{const r=await fetch(GURL,{method:'POST',headers:hd,body,redirect:'follow'}),tx=(await r.text()).trim();
    if(tx==='ok')return{ok:true,msg:''};
    return{ok:false,msg:'the Google script replied: '+(tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,140)||'nothing')+'. Check the Apps Script deployment (Who has access: Anyone) and that the script was created from the Sheet (Extensions > Apps Script).'}}catch(e){}}
- try{await fetch(GURL,{method:'POST',mode:'no-cors',keepalive:true,headers:hd,body});return{ok:null,msg:'sent, but this browser cannot confirm it. Check the Daily tab in your Sheet.'}}catch(e){return{ok:false,msg:'could not reach Google. Check the link and your internet.'}}}
+ try{await fetch(GURL,{method:'POST',mode:'no-cors',keepalive:true,headers:hd,body});return{ok:null,msg:'sent, but this browser cannot confirm it. Check the Daily tab in your Sheet.'}}catch(e){return{ok:false,msg:'could not reach Google. This computer may be blocking script.google.com (office firewall or antivirus) or its date and time may be wrong. Open the Web app link in a new tab to test: you should see [] or some data.'}}}
 $('sv').onclick=()=>autoSave();
-async function sendDelete(date){if(!GURL)return{ok:true,msg:''};try{const r=await fetch(GURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',date}),redirect:'follow'}),tx=(await r.text()).trim();return tx==='ok'?{ok:true,msg:''}:{ok:false,msg:'the Google script replied: '+(tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,120)||'nothing')+'. Update the Apps Script to the newest code (New version).'}}catch(e){return{ok:false,msg:'could not reach Google. Check the link and your internet.'}}}
+async function sendDelete(date){if(DOCS){try{await postForm({action:'delete',date});setTomb(date,true);return{ok:true,msg:''}}catch(e){return{ok:false,msg:'could not reach docs.google.com. Check your internet.'}}}if(!GURL)return{ok:true,msg:''};try{const r=await fetch(GURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',date}),redirect:'follow'}),tx=(await r.text()).trim();return tx==='ok'?{ok:true,msg:''}:{ok:false,msg:'the Google script replied: '+(tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,120)||'nothing')+'. Update the Apps Script to the newest code (New version).'}}catch(e){return{ok:false,msg:'could not reach Google. Check the link and your internet. On a computer, also check that the date and time are correct and that script.google.com is not blocked by the network.'}}}
 $('del').onclick=()=>{const d=$('date').value;if(!d){$('as').textContent='Choose the date first.';return}
  askBox(`<b>Delete the saved report for ${nice(d)}?</b><br><small>This removes that date from the Google Sheet and from this device. What is on the screen stays, so you can save it again under the right date.</small>`,[['🗑 Yes, delete it','',async()=>{const all=loadDays();delete all[d];putDays(all);if(confirmedDate===d)confirmedDate='';toast('⏳ Deleting '+d+'...','',0);$('as').textContent='Deleting '+d+'...';
   const g=await sendDelete(d);let still=false;
-  if(g.ok&&GURL){try{const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'t='+Date.now(),{redirect:'follow'}),o=await r.json();still=Array.isArray(o)&&o.some(x=>x&&x.date===d)}catch(e){}}
+  if(g.ok&&GURL&&!DOCS){try{const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'t='+Date.now(),{redirect:'follow'}),o=await r.json();still=Array.isArray(o)&&o.some(x=>x&&x.date===d)}catch(e){}}
   if(!g.ok){$('as').textContent='⚠️ '+g.msg;toast('⚠️ Could not delete from the Google Sheet: '+g.msg,'bad',9000)}
   else if(still){$('as').textContent='⚠️ The Sheet still has '+d;toast('⚠️ The Google Sheet still has '+d+'. Your Apps Script is the old version. Update it: Deploy > Manage deployments > Edit > New version > Deploy.','bad',12000)}
-  else{$('as').textContent='✓ Deleted '+d+'. The data on the screen is still here.';toast('✓ Deleted '+nice(d)+(GURL?' from the Google Sheet':''),'ok',6000)}}],['Cancel','sec',()=>{}]])};
+  else{$('as').textContent='✓ Deleted '+d+'. The data on the screen is still here.';toast(DOCS?'✓ Delete sent for '+nice(d)+'. It disappears from the Sheet within about a minute.':'✓ Deleted '+nice(d)+(GURL?' from the Google Sheet':''),'ok',6000)}}],['Cancel','sec',()=>{}]])};
 /* ---------- auto save (device + Google Sheet), one record per date ---------- */
 let asT=0;
 const meaningful=r=>{const s=r.s;return s.kiln>0||s.sorted>0||s.dtTot>0||s.pan>0||s.sqm>0||/"(mi|at|pi)":"[^"]/.test(r.state)};
@@ -666,17 +681,18 @@ async function autoSave(leaving){clearTimeout(asT);asT=0;if(holdAuto){await date
  if(!ok){$('as').textContent='⚠️ Could not save here (browser storage is blocked). Open the GitHub link or the offline file.';return}
  const g=await sendSheet(rec,leaving);
  if(g.ok===true){const a2=loadDays();if(a2[rec.date]){delete a2[rec.date].pending;putDays(a2)}}
- const sm=`✓ Saved ${rec.date} at ${tm2}`+(GURL?(g.ok===true?' · saved in Google Sheet ✓':g.ok===null?' · '+g.msg:' · ⚠️ Google Sheet: '+g.msg):' · this device only (add the Google Sheet link above to save online)');$('as').textContent=sm;toast(g.ok===false&&GURL?'⚠️ Saved on this device, but NOT in the Google Sheet':'✓ Saved '+nice(rec.date)+(GURL?(g.ok===true?' in the Google Sheet':' (sent, not confirmed)'):' on this device'),g.ok===false&&GURL?'bad':'ok',g.ok===false&&GURL?9000:5000)}
+ const sm=`✓ Saved ${rec.date} at ${tm2}`+(hasSync()?(g.ok===true?' · saved in Google Sheet ✓':g.ok===null?' · '+g.msg:' · ⚠️ Google Sheet: '+g.msg):' · this device only (add the Google Sheet link above to save online)');$('as').textContent=sm;toast(g.ok===false&&hasSync()?'⚠️ Saved on this device, but NOT in the Google Sheet':'✓ Saved '+nice(rec.date)+(hasSync()?(g.ok===true?' in the Google Sheet':' (sent, not confirmed)'):' on this device'),g.ok===false&&hasSync()?'bad':'ok',g.ok===false&&hasSync()?9000:5000)}
 ['wa','cp','pdf'].forEach(id=>$(id).addEventListener('click',()=>autoSave(id==='wa')));
 /* ---------- choosing another date: load what is saved for it, or ask ---------- */
-async function fetchDay(date){if(!GURL)return loadDays()[date]||null;try{const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'date='+encodeURIComponent(date),{redirect:'follow'}),o=await r.json();if(!Array.isArray(o))return loadDays()[date]||null;const all=loadDays();let rec=null;o.forEach(x=>{if(x&&x.date===date&&x.s&&x.state)rec=x});
+async function fetchDay(date){if(!hasSync())return loadDays()[date]||null;if(DOCS){await fetchRemote();return loadDays()[date]||null}
+ try{const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'date='+encodeURIComponent(date),{redirect:'follow'}),o=await r.json();if(!Array.isArray(o))return loadDays()[date]||null;const all=loadDays();let rec=null;o.forEach(x=>{if(x&&x.date===date&&x.s&&x.state)rec=x});
  if(rec){if(!(all[date]&&all[date].pending&&(all[date].ts||0)>(rec.ts||0)))all[date]=rec}else if(all[date]&&!all[date].pending)delete all[date];putDays(all);return all[date]||null}catch(e){return loadDays()[date]||null}}
-async function fetchRemote(){if(!GURL)return false;try{const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();if(!Array.isArray(o))return false;const old=loadDays(),all={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state)all[x.date]=x});Object.keys(old).forEach(k=>{if(old[k].pending&&(!all[k]||(old[k].ts||0)>(all[k].ts||0)))all[k]=old[k]});putDays(all);return true}catch(e){return false}}
+async function fetchRemote(){const o=await pullAll();if(!o)return false;const old=loadDays(),all={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state&&!tombed(x))all[x.date]=x});Object.keys(old).forEach(k=>{if(old[k].pending&&(!all[k]||(old[k].ts||0)>(all[k].ts||0)))all[k]=old[k]});putDays(all);return true}
 function fillRec(rec){if(tm)snap();restore(rec.state);snap();confirmedDate=rec.date}
 let dateCheck=Promise.resolve();
 $('date').addEventListener('change',()=>{dateCheck=(async()=>{const nd=$('date').value;if(!nd||nd===prevDate)return;
  holdAuto=true;clearTimeout(asT);asT=0;$('as').textContent='Checking saved data for '+nd+'...';
- let rec=loadDays()[nd];if(GURL){if(rec)fetchDay(nd);else{toast('⏳ Looking for saved data for '+nd+'...','',0);rec=await fetchDay(nd);toast('')}}
+ let rec=loadDays()[nd];if(hasSync()){if(rec)fetchDay(nd);else{toast('⏳ Looking for saved data for '+nd+'...','',0);rec=await fetchDay(nd);toast('')}}
  const cur=meaningful(dayRecord()),box=$('dchk');
  if(!rec){holdAuto=false;prevDate=nd;box.hidden=true;$('as').textContent='';return}
  if(!cur){fillRec(rec);holdAuto=false;box.hidden=true;($('as').textContent='Loaded the saved data for '+nd+' ✓',toast('✓ Loaded the saved data for '+nice(nd),'ok',3500));return}
@@ -686,5 +702,5 @@ $('date').addEventListener('change',()=>{dateCheck=(async()=>{const nd=$('date')
  $('dl').onclick=()=>{fillRec(rec);holdAuto=false;box.hidden=true;($('as').textContent='Loaded the saved data for '+nd+' ✓',toast('✓ Loaded the saved data for '+nice(nd),'ok',3500))};
  $('dr').onclick=()=>{holdAuto=false;prevDate=nd;confirmedDate=nd;box.hidden=true;autoSave()};
  $('db').onclick=()=>{$('date').value=prevDate;holdAuto=false;box.hidden=true;render();save()}})()});
-rows();render();snap();prevDate=$('date').value;if(GURL)fetchRemote();
+rows();render();snap();prevDate=$('date').value;if(hasSync())fetchRemote();
 </script></body></html>
