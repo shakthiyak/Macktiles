@@ -93,6 +93,7 @@ fieldset input[type=checkbox]{width:20px;height:20px;margin:0}
 </section>
 <div id="shop"></div>
 <div id="alert"></div>
+<div class="row"><strong style="width:100%">All forklifts report</strong><button id="fv">👁 View</button><button id="fs">📤 Share</button><button id="fd" class="pri">⬇ Download</button></div>
 <details id="stats"><summary>Analysis: usage and breakdowns</summary><div id="statbody"></div></details>
 <div id="msg" role="status"></div>
 <div id="list"></div>
@@ -174,7 +175,7 @@ function panel(id,f,kind){
   doneSet.dataset.need='1';
   const more=el('details');more.append(el('summary','Next service items'),nextSet);
   b.className='full';p.append(el('h3','Service details'),a,c,b,doneSet,more,btn('Save service',()=>{const v=+h.value,n=o.value.trim();if(h.value===''||v<f.last)return say('Check the hour meter reading.');if(!n)return say('Enter the operator name.');keep(n);
-   commit(id,{...f,now:Math.max(v,f.now),last:v,next:next(),log:[{date:d.value||today(),hours:v,items:done(),op:n},...(f.log||[])].slice(0,40)})}))
+   commit(id,{...f,now:Math.max(v,f.now),last:v,next:next(),log:[{date:d.value||today(),hours:v,items:done(),op:n},...(f.log||[])].slice(0,40),...(f.wash>(d.value||today())?{}:{wash:d.value||today(),washBy:n}),maint:[{date:d.value||today(),note:'Wash and greasing (with service) by '+n},...(f.maint||[])].slice(0,60)})}))
  }
  if(kind==='wash'){
   const[b,o]=who();
@@ -220,7 +221,7 @@ async function report(f,mode){
  const img=$('logo');doc.addImage(img.src,'PNG',L,10,26*img.naturalWidth/img.naturalHeight,26);
  const font=(n,b,c=[30,30,30])=>{doc.setFontSize(n);doc.setFont('helvetica',b?'bold':'normal');doc.setTextColor(...c)};
  font(18,true);doc.text('Forklift Service Report',196,20,{align:'right'});
- font(14,true,RED);doc.text(f.name,196,28,{align:'right'});
+ font(14,true,RED);doc.text(f?f.name:'All forklifts',196,28,{align:'right'});
  font(9,false);doc.text('Generated '+today(),196,34,{align:'right'});
  doc.setFillColor(...RED);doc.rect(L,40,W,1.5,'F');y=48;
  const table=(cols,rows,head=true)=>{
@@ -230,15 +231,26 @@ async function report(f,mode){
    let x=L;t.forEach((a,i)=>{doc.setFillColor(...(h?RED:[255,255,255]));doc.setDrawColor(200);doc.rect(x,y,cols[i][1],ht,'FD');doc.text(a,x+2,y+4.8);x+=cols[i][1]});y+=ht};
   if(head)draw(cols.map(c=>c[0]),true);rows.forEach(c=>draw(c,false))};
  const title=t=>{if(y>260){doc.addPage();y=16}y+=9;font(12,true,RED);doc.text(t,L,y);y+=3};
+ if(f){
  table([['',48],['',134]],[['Hour meter',f.now+' h'],['Last service',f.last+' h'],['Next service',(f.last+f.int)+' h'],['Status',status(f)[1]],['Next service items',(f.next||[]).join(', ')||'Not set'],['Wash and greasing',washDue(f)?'Pending this week':'Done '+f.wash+(f.washBy?' by '+f.washBy:'')]],false);
  title('Service history');
  table([['Date',26],['Hours',20],['Work done',96],['Operator',40]],(f.log||[]).length?f.log.map(x=>[x.date,x.hours,(x.items||[]).join(', ')||'-',x.op||'-']):[['-','-','No records','-']]);
  title('Maintenance records');
  table([['Date / sent',28],['Returned',28],['Days',14],['Details',112]],(f.maint||[]).length?f.maint.map(x=>[x.date,x.out?x.back||'In workshop':'-',x.out?days(x.date,x.back||today()):'-',x.note]):[['-','-','-','No records']]);
- const name=f.name.replace(/[^\w.-]+/g,'_')+'-report.pdf',data=doc.output('blob');
+ }else{
+ const all=Object.values(items).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const rows=(key,map)=>{const out=all.flatMap(g=>(g[key]||[]).map(x=>({g,x}))).sort((a,b)=>b.x.date.localeCompare(a.x.date)).map(({g,x})=>map(g.name,x));return out.length?out:[['-','-','No records','-','-']]};
+ title('Summary');
+ table([['Forklift',24],['Meter',20],['Next service',24],['Status',38],['Washed',36],['Workshop',40]],all.map(g=>[g.name,g.now+' h',(g.last+g.int)+' h',status(g)[1],washDue(g)?'Pending':g.wash,(g.maint||[]).filter(x=>x.out&&!x.back).map(x=>days(x.date,today())+' days: '+x.note).join(', ')||'-']));
+ title('Service history');
+ table([['Date',24],['Forklift',24],['Hours',20],['Work done',76],['Operator',38]],rows('log',(n,x)=>[x.date,n,x.hours,(x.items||[]).join(', ')||'-',x.op||'-']));
+ title('Maintenance records');
+ table([['Date / sent',26],['Forklift',24],['Returned',28],['Days',14],['Details',90]],rows('maint',(n,x)=>[x.date,n,x.out?x.back||'In workshop':'-',x.out?days(x.date,x.back||today()):'-',x.note]));
+ }
+ const name=(f?f.name.replace(/[^\w.-]+/g,'_'):'All-forklifts-'+today())+'-report.pdf',data=doc.output('blob');
  if(mode==='view'){const u=URL.createObjectURL(data);if(!window.open(u,'_blank'))location.href=u;return}
  if(mode==='share'){const file=new File([data],name,{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Forklift report '+f.name})}catch(e){if(e.name!=='AbortError')say('Could not share. Use Download PDF.')}return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Forklift report '+(f?f.name:'(all)')})}catch(e){if(e.name!=='AbortError')say('Could not share. Use Download PDF.')}return}
   say('Sharing is not supported here. PDF downloaded instead.')}
  try{await dl.save({filename:name,data})}catch(e){say('PDF was not saved.')}
 }
@@ -296,6 +308,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 $('list').addEventListener('input',()=>dirty=true);
 ['aName','aNow','aLast','aInt'].forEach(i=>$(i).required=true);
 guard($('add').parentNode);
+[['fv','view'],['fs','share'],['fd','save']].forEach(([i,m])=>$(i).onclick=()=>ready||Object.keys(items).length?report(null,m):say('Still loading, try again.'));
 </script>
 </body>
 </html>
