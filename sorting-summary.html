@@ -90,6 +90,11 @@ main{max-width:980px}.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 
 <div id="hsum"></div><div id="htbl"></div>
 <div class="row2"><button id="hpdf" class="fill">📕 Create month PDF report</button><button id="hcopy">Copy month summary</button><button id="hcsv">Export month to Excel (CSV)</button></div>
 <div id="pdfout"></div>
+<details id="logsec"><summary>📜 Change log report (who changed what, and when)</summary>
+ <div class="g"><label>Month (leave empty for all)<input type="month" id="lm"></label><label>Action<select id="la"><option value="">All</option><option>created</option><option>edited</option><option>deleted</option></select></label><label class="w">Changed by<select id="lb"><option value="">Everyone</option></select></label></div>
+ <p id="lsrc" class="tg"></p><div id="ltbl"></div>
+ <div class="row2"><button id="lref">⟳ Refresh log</button><button id="lpdf" class="fill">📕 Create log PDF report</button><button id="lcopy">Copy log</button></div>
+</details>
 <section class="dsec" id="day"></section>
 </main><script>/** @license
  *
@@ -516,7 +521,10 @@ async function pullAll(){try{if(DOCS){const r=await fetch(CSV_URL+(CSV_URL.inclu
 $('src').hidden=!!MASTER_URL||DOCS;
 $('gsu').value=GURL;$('gsu').oninput=()=>{GURL=$('gsu').value.trim();try{localStorage.setItem(UKEY,GURL)}catch(e){}};
 const say=m=>$('st').textContent=m;
+const LOG_CSV_URL=''; // optional: published CSV link of the Log tab (for networks that block script.google.com)
 function toast(msg,kind,ms=5000){const e=$('toast');clearTimeout(toast.t);if(!msg){e.className='';return}e.textContent=msg;e.className='show '+(kind||'');if(ms)toast.t=setTimeout(()=>e.className='',ms)}
+window.addEventListener('error',e=>{try{toast('⚠️ Something went wrong: '+(e.message||'error'),'bad',9000)}catch(x){}});
+window.addEventListener('unhandledrejection',e=>{try{toast('⚠️ Something went wrong: '+((e.reason&&e.reason.message)||e.reason||'error'),'bad',9000)}catch(x){}});
 function monthStats(ym){
  const recs=Object.values(days).filter(r=>r.date&&r.date.startsWith(ym)).sort((a,b)=>a.date<b.date?-1:1),kd=recs.filter(r=>r.s.kiln>0);
  const sts=recs.map(r=>{try{return JSON.parse(r.state)||{}}catch(e){return{}}});
@@ -605,6 +613,37 @@ $('hpdf').onclick=()=>{try{
  $('pdfout').innerHTML='<p class="tg">PDF ready ✓</p><div class="row2"><button id="shp">📤 Share PDF</button><button id="sav">⬇️ Download PDF</button><button id="opn">🔍 Open PDF in new tab</button></div><p class="tg">Preview:</p>'+PV.map(u=>`<img alt="Report page" src="${u}">`).join('');
  $('shp').onclick=sharePdf;$('sav').onclick=savePdf;$('opn').onclick=openPdf;say('PDF is ready. Use Share PDF or Download PDF.');
  }catch(e){say('Could not create the PDF: '+((e&&(e.code||e.message))||'error'))}};
+
+/* ---------- change log report ---------- */
+let LOGS=[],LSRC='';
+const tms=x=>{const d=new Date(x.t);return isNaN(d)?0:d.getTime()},whenOf=x=>{const d=new Date(x.t);return isNaN(d)?String(x.t||''):d.toLocaleString('en-GB')};
+function logsFromRecords(){const out=[];Object.values(days).forEach(r=>(r.log||[]).forEach(x=>out.push({t:x.t,date:r.date,action:x.action,by:x.by||'',changes:x.changes||[]})));return out}
+async function pullLog(){try{
+ if(DOCS){if(!LOG_CSV_URL)return null;const r=await fetch(LOG_CSV_URL+(LOG_CSV_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return parseCsv(await r.text()).slice(1).filter(x=>x[0]||x[1]).map(x=>({t:x[0],date:x[1],action:x[2],by:x[3],changes:String(x[4]||'').split(' | ').filter(Boolean)}))}
+ if(!GURL)return null;const r=await fetch(GURL+(GURL.includes('?')?'&':'?')+'log=1&t='+Date.now(),{redirect:'follow'}),o=await r.json();if(Array.isArray(o)&&(!o.length||o[0].action))return o}catch(e){}return null}
+function logFiltered(){const ym=$('lm').value,ac=$('la').value,by=$('lb').value;return LOGS.filter(x=>(!ym||String(x.date).startsWith(ym))&&(!ac||x.action===ac)&&(!by||x.by===by))}
+function renderLog(){const names=[...new Set(LOGS.map(x=>x.by).filter(Boolean))].sort(),cur=$('lb').value;$('lb').innerHTML='<option value="">Everyone</option>'+names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('');
+ const f=logFiltered();$('lsrc').textContent=f.length+' entr'+(f.length===1?'y':'ies')+' · from '+LSRC;
+ $('ltbl').innerHTML=f.length?`<div class="tblw"><table class="tbl"><tr><th>Time</th><th>Report date</th><th>Action</th><th>By</th><th style="text-align:left">Changes</th></tr>${f.map(x=>`<tr><td>${esc(whenOf(x))}</td><td>${esc(x.date)}</td><td class="${x.action==='deleted'?'lvl-bad':x.action==='edited'?'lvl-warn':''}">${esc(x.action)}</td><td>${esc(x.by||'-')}</td><td style="white-space:normal;text-align:left">${esc((x.changes||[]).join('; ')||'-')}</td></tr>`).join('')}</table></div>`:'<p class="tg">No log entries for these filters.</p>'}
+async function openLog(){toast('⏳ Loading the change log...','',0);let l=await pullLog();LSRC='the Google Sheet "Log" tab';if(!l){l=logsFromRecords();LSRC='the saved reports (deleted days are not included; update the Apps Script to see them)'}toast('');LOGS=l.sort((a,b)=>tms(b)-tms(a));renderLog()}
+$('logsec').addEventListener('toggle',()=>{if($('logsec').open&&!LOGS.length)openLog()});
+$('lref').onclick=openLog;['lm','la','lb'].forEach(id=>$(id).addEventListener('change',renderLog));
+$('lcopy').onclick=async()=>{const f=logFiltered();if(!f.length){say('Nothing to copy.');return}const tx='*MACKTILES LANKA*\n*CHANGE LOG*\n'+f.map(x=>`${whenOf(x)} | ${x.date} | ${x.action} | ${x.by||'-'}${(x.changes||[]).length?'\n   '+x.changes.join('; '):''}`).join('\n');try{await navigator.clipboard.writeText(tx);say('Change log copied ✓')}catch(e){say('Copy is blocked here.')}};
+$('lpdf').onclick=()=>{try{const f=logFiltered();if(!f.length){say('No log entries to print.');return}if(!window.jspdf)throw new Error('PDF library did not load');say('Creating PDF...');
+ const doc=new jspdf.jsPDF(),cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');const G='#0f6e5c',K='#17262b',PV=[];let y=0,pg=0;
+ const box=(x,yy,w,h,c)=>{g.fillStyle=c;g.fillRect(x,yy,w,h)},tx=(t,x,yy,sz=19,c=K,b='',al='left')=>{g.font=`${b} ${sz}px system-ui,sans-serif`;g.fillStyle=c;g.textAlign=al;g.fillText(t,x,yy)};
+ const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);PV.push(u);if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
+ const hdr=()=>{box(60,y,1120,34,G);tx('Time',72,y+24,19,'#fff','bold');tx('Report date',300,y+24,19,'#fff','bold');tx('Action',450,y+24,19,'#fff','bold');tx('By',560,y+24,19,'#fff','bold');tx('Changes',700,y+24,19,'#fff','bold');y+=34};
+ const fresh=()=>{box(0,0,1240,1754,'#fff');y=60},need=h=>{if(y+h>1700){flush();fresh();hdr()}};
+ const wrap=(t,w)=>{g.font='19px system-ui,sans-serif';const out=[];let cur='';String(t).split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>w){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);return out};
+ fresh();if(LI.complete&&LI.naturalWidth){const lh=130,lw=lh*LI.naturalWidth/LI.naturalHeight;g.drawImage(LI,60,22,lw,lh)}
+ const flt=[$('lm').value||'all months',$('la').value||'all actions',$('lb').value||'everyone'].join(' | ');
+ tx('Change Log Report',1180,84,38,K,'bold','right');tx('Macktiles Lanka  |  '+flt+'  |  '+f.length+' entr'+(f.length===1?'y':'ies'),1180,128,22,'#5a6b6f','','right');box(0,168,1240,8,'#aa232f');y=200;hdr();
+ f.forEach((x,i)=>{const ls=wrap((x.changes||[]).join('; ')||'-',460),h=Math.max(34,ls.length*26+10);need(h);box(60,y,1120,h,i%2?'#eef3f2':'#fff');
+  tx(whenOf(x),72,y+24);tx(String(x.date),300,y+24);tx(x.action,450,y+24,19,x.action==='deleted'?'#c0392b':x.action==='edited'?'#d68910':K,'bold');tx(x.by||'-',560,y+24);ls.forEach((l,k)=>tx(l,700,y+24+k*26));y+=h});
+ flush();const name='sorting-change-log.pdf',blob=doc.output('blob');LASTP={doc,blob,name,file:new File([blob],name,{type:'application/pdf'})};
+ $('pdfout').innerHTML='<p class="tg">PDF ready ✓</p><div class="row2"><button id="shp">📤 Share PDF</button><button id="sav">⬇️ Download PDF</button><button id="opn">🔍 Open PDF in new tab</button></div><p class="tg">Preview:</p>'+PV.map(u=>`<img alt="Log page" src="${u}">`).join('');
+ $('shp').onclick=sharePdf;$('sav').onclick=savePdf;$('opn').onclick=openPdf;say('PDF is ready. Use Share PDF or Download PDF.')}catch(e){say('Could not create the PDF: '+((e&&(e.code||e.message))||'error'))}};
 const ds0=Object.keys(days).sort();$('hm').value=(ds0.length?ds0[ds0.length-1]:today()).slice(0,7);render();
 if(GURL)load();
 </script></body></html>
