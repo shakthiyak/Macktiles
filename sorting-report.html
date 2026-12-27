@@ -504,6 +504,8 @@ let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const today=()=>{const t=new Date();return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 function toast(msg,kind,ms=5000){const e=document.getElementById('toast');clearTimeout(toast.t);if(!msg){e.className='';return}e.textContent=msg;e.className='show '+(kind||'');if(ms)toast.t=setTimeout(()=>e.className='',ms)}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+window.addEventListener('error',e=>{try{toast('⚠️ Something went wrong: '+(e.message||'error'),'bad',9000)}catch(x){}});
+window.addEventListener('unhandledrejection',e=>{try{toast('⚠️ Something went wrong: '+((e.reason&&e.reason.message)||e.reason||'error'),'bad',9000)}catch(x){}});
 const nice=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const ago=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:00'))/864e5);
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),fmt=x=>+(+x).toFixed(2),sq=x=>fmt(x)+' SQM';
