@@ -9,7 +9,7 @@
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
+main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.navs{margin-left:auto;display:flex;flex-direction:column;gap:6px}.navs .nav{margin-left:0;text-align:center}@media(min-width:600px){.navs{flex-direction:row}}#homelogo{display:block;line-height:0}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
 /* layout: one column on phones, two columns on desktop */
 .layout{display:flex;flex-direction:column}.left,.right{display:contents}
 #dchk{order:2}#dchk button{margin:6px 0}#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;max-width:92vw;padding:12px 16px;border-radius:10px;background:#17262b;color:#fff;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}#toast.show{display:block}#toast.ok{background:#0f6e5c}#toast.bad{background:#c0392b}
@@ -23,7 +23,7 @@ main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:c
 /* form */
 details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:10px}
 summary{font-weight:700;cursor:pointer}summary span{float:right;color:var(--acc)}
-.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
+.dsel{display:grid;grid-template-columns:1fr 1.7fr 1.2fr;gap:6px}.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
 details[open] .g{animation:in .3s ease}@keyframes in{from{opacity:0;transform:translateY(-6px)}}
 label{display:flex;flex-direction:column;justify-content:space-between;font-size:14px;font-weight:600;color:var(--ink);min-width:0}.w{grid-column:1/-1}
 input,select,textarea{width:100%;min-width:0;height:44px;margin-top:4px;padding:8px 10px;font:inherit;font-size:16px!important;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
@@ -72,13 +72,13 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
 @media(max-width:600px){.tbl{font-size:12px}.tbl th,.tbl td{padding:6px 4px}.mini{padding:4px 6px}summary{font-size:17px}.g{gap:12px}input,select{height:48px}.wr input,.wr button{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.fill{background:var(--acc);color:var(--on)}
+.navs{margin-left:auto;display:flex;flex-direction:column;gap:6px}.navs .nav{margin-left:0;text-align:center}@media(min-width:600px){.navs{flex-direction:row}}#homelogo{display:block;line-height:0}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.fill{background:var(--acc);color:var(--on)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;max-width:92vw;padding:12px 16px;border-radius:10px;background:#17262b;color:#fff;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}#toast.show{display:block}#toast.ok{background:#0f6e5c}#toast.bad{background:#c0392b}
 main{max-width:980px}.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 200px}
 .dsec{margin-top:14px}.dsec h2{font-size:18px;margin:14px 0 6px}.note{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0;font-size:14px}
 .lvl-bad{color:var(--bad);font-weight:700}.lvl-warn{color:var(--warn);font-weight:700}
 </style></head><body><div id="toast" role="status"></div><main>
-<header class="top"><img id="logo" alt="Macktiles Lanka logo"><div><h1>Sorting Summary</h1><small>Macktiles Lanka · view only</small></div><a class="nav" href="sorting-report.html">✏️ Enter report</a></header>
+<header class="top"><a href="index.html" id="homelogo" aria-label="Home"><img id="logo" alt="Macktiles Lanka logo"></a><div><h1>Sorting Summary</h1><small>Macktiles Lanka · view only</small></div><div class="navs"><a class="nav" href="index.html">🏠 Home</a><a class="nav" href="sorting-report.html">✏️ Enter report</a></div></header>
 <details id="src" open><summary>☁️ Google Sheet</summary>
  <div class="g"><label class="w">Google Sheet link (Web app URL)<input type="url" id="gsu" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label></div>
  <div class="row2"><button id="team" class="sec">Copy link for the team</button></div>
@@ -96,7 +96,7 @@ main{max-width:980px}.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 
  <div class="row2"><button id="lref">⟳ Refresh log</button><button id="lpdf" class="fill">📕 Create log PDF report</button><button id="lcopy">Copy log</button></div>
 </details>
 <section class="dsec" id="day"></section>
-</main><script>/** @license
+</main><script type="text/plain" id="jspdfsrc">/** @license
  *
  * jsPDF - PDF Document creation from JavaScript
  * Version 2.5.1 Built on 2022-01-28T15:37:57.789Z
@@ -516,11 +516,14 @@ async function postForm(obj){const b=new URLSearchParams();b.set(FORM.key,JSON.s
 const TKEY='sortrep_tomb',tombs=()=>{try{return JSON.parse(localStorage.getItem(TKEY))||{}}catch(e){return{}}};
 const setTomb=(d,on)=>{const t=tombs();if(on)t[d]=Date.now();else delete t[d];try{localStorage.setItem(TKEY,JSON.stringify(t))}catch(e){}};
 const tombed=x=>{const tb=tombs()[x.date];return tb&&Date.now()-tb<9e5&&(x.ts||0)<tb};
-async function pullAll(){try{if(DOCS){const r=await fetch(CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return parseRecords(await r.text())}
- if(!GURL)return null;const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();return Array.isArray(o)?o:null}catch(e){return null}}
+async function pullAll(ym){try{if(DOCS){const r=await fetch(CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return parseRecords(await r.text())}
+ if(!GURL)return null;const r=await fetch(GURL+(ym?(GURL.includes('?')?'&':'?')+'month='+ym:''),{redirect:'follow'}),o=await r.json();return Array.isArray(o)?o:null}catch(e){return null}}
 $('src').hidden=!!MASTER_URL||DOCS;
 $('gsu').value=GURL;$('gsu').oninput=()=>{GURL=$('gsu').value.trim();try{localStorage.setItem(UKEY,GURL)}catch(e){}};
 const say=m=>$('st').textContent=m;
+const LOW=false; // low-RAM mode is off: the PDF is always full quality
+function ensurePdf(){if(window.jspdf)return;const el=document.getElementById('jspdfsrc');if(!el)throw new Error('PDF library is missing');const s=document.createElement('script');s.textContent=el.textContent;document.head.appendChild(s);if(!window.jspdf)throw new Error('PDF library did not start')}
+
 const LOG_CSV_URL=''; // optional: published CSV link of the Log tab (for networks that block script.google.com)
 function toast(msg,kind,ms=5000){const e=$('toast');clearTimeout(toast.t);if(!msg){e.className='';return}e.textContent=msg;e.className='show '+(kind||'');if(ms)toast.t=setTimeout(()=>e.className='',ms)}
 window.addEventListener('error',e=>{try{toast('⚠️ Something went wrong: '+(e.message||'error'),'bad',9000)}catch(x){}});
@@ -570,9 +573,9 @@ function dayView(date){const r=days[date];if(!r)return;const s=r.s;let st={};try
   catch(e){say('Could not reach the Google Sheet.');$('ddel').disabled=false}};
  $('day').scrollIntoView({behavior:'smooth'})}
 $('htbl').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)dayView(b.dataset.open)});
-$('hm').onchange=render;
+$('hm').onchange=()=>{render();if(!DOCS)load()};
 async function load(){if(!hasSync()){say('Paste your Google Sheet link first.');return}say('Loading...');toast('⏳ Updating from the Google Sheet...','',0);
- try{const o=await pullAll();let k=0;if(!Array.isArray(o))throw new Error('bad data');days={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state&&!tombed(x)){days[x.date]=x;k++}});try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}
+ try{const ym=$('hm').value||today().slice(0,7),o=await pullAll(ym);let k=0;if(!Array.isArray(o))throw new Error('bad data');if(DOCS)days={};else Object.keys(days).forEach(d=>{if(d.startsWith(ym))delete days[d]});o.forEach(x=>{if(x&&x.date&&x.s&&x.state&&!tombed(x)){days[x.date]=x;k++}});try{localStorage.setItem(CKEY,JSON.stringify(days))}catch(e){}
   const ds=Object.keys(days).sort();if(ds.length&&!Object.keys(days).some(d=>d.startsWith($('hm').value)))$('hm').value=ds[ds.length-1].slice(0,7);render();$('tst').hidden=true;say(k+' day(s) loaded ✓ '+new Date().toLocaleTimeString());toast('✓ Updated: '+k+' day(s)','ok',2500)}
  catch(e){say('Could not load. On this computer check: (1) the date and time are correct, (2) the browser shows no red Not secure warning, (3) the network allows script.google.com. Also check the link and that access is set to Anyone. Use the test link below.');$('tst').href=GURL;$('tst').hidden=false;toast('⚠️ Could not load from the Google Sheet. Showing the last saved copy.','bad',7000)}}
 $('load').onclick=load;
@@ -588,11 +591,11 @@ const sharePdf=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[L
 const savePdf=()=>{try{const u=URL.createObjectURL(LASTP.blob),a=document.createElement('a');a.href=u;a.download=LASTP.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);say('Download started: '+LASTP.name)}catch(e){say('Download is blocked here.')}};
 const openPdf=()=>{try{const w=window.open(URL.createObjectURL(LASTP.blob),'_blank');say(w?'PDF opened in a new tab.':'The browser blocked the new tab. Allow pop-ups.')}catch(e){say('Opening is blocked here.')}};
 $('hpdf').onclick=()=>{try{
- const m=monthStats($('hm').value||today().slice(0,7));if(!m.n){say('Nothing for this month.');return}if(!window.jspdf)throw new Error('PDF library did not load');say('Creating PDF...');
- const doc=new jspdf.jsPDF(),cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');
+ const m=monthStats($('hm').value||today().slice(0,7));if(!m.n){say('Nothing for this month.');return}ensurePdf();say('Creating PDF...');
+ const doc=new jspdf.jsPDF(),cv=document.createElement('canvas');const S=LOW?.75:1;cv.width=Math.round(1240*S);cv.height=Math.round(1754*S);const g=cv.getContext('2d');g.scale(S,S);
  const G='#0f6e5c',K='#17262b',CC={Upper:'#1f6fb2',Lower:'#c4741a'},PV=[];let y=0,pg=0;
  const box=(x,yy,w,h,c)=>{g.fillStyle=c;g.fillRect(x,yy,w,h)},tx=(t,x,yy,sz=20,c=K,b='',al='left')=>{g.font=`${b} ${sz}px system-ui,sans-serif`;g.fillStyle=c;g.textAlign=al;g.fillText(t,x,yy)};
- const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);PV.push(u);if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
+ const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);const th=document.createElement('canvas');th.width=LOW?600:900;th.height=Math.round(th.width*1754/1240);th.getContext('2d').drawImage(cv,0,0,th.width,th.height);PV.push(th.toDataURL('image/jpeg',.75));if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
  const fresh=()=>{box(0,0,1240,1754,'#fff');y=60},need=h=>{if(y+h>1700){flush();fresh()}};
  const head=t=>{need(200);y+=20;tx(t,60,y+24,26,G,'bold');box(60,y+34,1120,3,G);y+=44};
  const table=(cols,ws,data)=>{const row=(r,i)=>{need(34);box(60,y,1120,34,i<0?G:i%2?'#eef3f2':'#fff');let x=60;r.forEach((c,j)=>{const o=c&&c.t!==undefined;tx(String(o?c.t:c),j?x+ws[j]-12:x+12,y+24,20,i<0?'#fff':o?c.c:K,i<0||o?'bold':'',j?'right':'left');x+=ws[j]});y+=34};row(cols,-1);data.forEach(row)};
@@ -608,7 +611,7 @@ $('hpdf').onclick=()=>{try{
  if(m.best){need(60);y+=14;tx(`Best day: ${m.best.date} (${sq(m.best.s.sorted)})     Lowest day: ${m.low.date} (${sq(m.low.s.sorted)})`,60,y+24,22,K,'bold');y+=40}
  const issues=m.recs.map(r=>{let s={};try{s=JSON.parse(r.state)}catch(e){}return[r.date,String(s.mi||'').trim()]}).filter(x=>x[1]);
  if(issues.length){head('Major issues');issues.forEach(([d,t])=>{wrap(d+': '+t,1100).forEach(l=>{need(30);tx(l,60,y+22);y+=28});y+=8})}
- flush();
+ flush();cv.width=cv.height=1;
  const name=`sorting-summary-${m.ym}.pdf`,blob=doc.output('blob');LASTP={doc,blob,name,file:new File([blob],name,{type:'application/pdf'})};
  $('pdfout').innerHTML='<p class="tg">PDF ready ✓</p><div class="row2"><button id="shp">📤 Share PDF</button><button id="sav">⬇️ Download PDF</button><button id="opn">🔍 Open PDF in new tab</button></div><p class="tg">Preview:</p>'+PV.map(u=>`<img alt="Report page" src="${u}">`).join('');
  $('shp').onclick=sharePdf;$('sav').onclick=savePdf;$('opn').onclick=openPdf;say('PDF is ready. Use Share PDF or Download PDF.');
@@ -629,10 +632,10 @@ async function openLog(){toast('⏳ Loading the change log...','',0);let l=await
 $('logsec').addEventListener('toggle',()=>{if($('logsec').open&&!LOGS.length)openLog()});
 $('lref').onclick=openLog;['lm','la','lb'].forEach(id=>$(id).addEventListener('change',renderLog));
 $('lcopy').onclick=async()=>{const f=logFiltered();if(!f.length){say('Nothing to copy.');return}const tx='*MACKTILES LANKA*\n*CHANGE LOG*\n'+f.map(x=>`${whenOf(x)} | ${x.date} | ${x.action} | ${x.by||'-'}${(x.changes||[]).length?'\n   '+x.changes.join('; '):''}`).join('\n');try{await navigator.clipboard.writeText(tx);say('Change log copied ✓')}catch(e){say('Copy is blocked here.')}};
-$('lpdf').onclick=()=>{try{const f=logFiltered();if(!f.length){say('No log entries to print.');return}if(!window.jspdf)throw new Error('PDF library did not load');say('Creating PDF...');
- const doc=new jspdf.jsPDF(),cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');const G='#0f6e5c',K='#17262b',PV=[];let y=0,pg=0;
+$('lpdf').onclick=()=>{try{const f=logFiltered();if(!f.length){say('No log entries to print.');return}ensurePdf();say('Creating PDF...');
+ const doc=new jspdf.jsPDF(),cv=document.createElement('canvas');const S=LOW?.75:1;cv.width=Math.round(1240*S);cv.height=Math.round(1754*S);const g=cv.getContext('2d');g.scale(S,S);const G='#0f6e5c',K='#17262b',PV=[];let y=0,pg=0;
  const box=(x,yy,w,h,c)=>{g.fillStyle=c;g.fillRect(x,yy,w,h)},tx=(t,x,yy,sz=19,c=K,b='',al='left')=>{g.font=`${b} ${sz}px system-ui,sans-serif`;g.fillStyle=c;g.textAlign=al;g.fillText(t,x,yy)};
- const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);PV.push(u);if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
+ const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);const th=document.createElement('canvas');th.width=LOW?600:900;th.height=Math.round(th.width*1754/1240);th.getContext('2d').drawImage(cv,0,0,th.width,th.height);PV.push(th.toDataURL('image/jpeg',.75));if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
  const hdr=()=>{box(60,y,1120,34,G);tx('Time',72,y+24,19,'#fff','bold');tx('Report date',300,y+24,19,'#fff','bold');tx('Action',450,y+24,19,'#fff','bold');tx('By',560,y+24,19,'#fff','bold');tx('Changes',700,y+24,19,'#fff','bold');y+=34};
  const fresh=()=>{box(0,0,1240,1754,'#fff');y=60},need=h=>{if(y+h>1700){flush();fresh();hdr()}};
  const wrap=(t,w)=>{g.font='19px system-ui,sans-serif';const out=[];let cur='';String(t).split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>w){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);return out};
@@ -641,7 +644,7 @@ $('lpdf').onclick=()=>{try{const f=logFiltered();if(!f.length){say('No log entri
  tx('Change Log Report',1180,84,38,K,'bold','right');tx('Macktiles Lanka  |  '+flt+'  |  '+f.length+' entr'+(f.length===1?'y':'ies'),1180,128,22,'#5a6b6f','','right');box(0,168,1240,8,'#aa232f');y=200;hdr();
  f.forEach((x,i)=>{const ls=wrap((x.changes||[]).join('; ')||'-',460),h=Math.max(34,ls.length*26+10);need(h);box(60,y,1120,h,i%2?'#eef3f2':'#fff');
   tx(whenOf(x),72,y+24);tx(String(x.date),300,y+24);tx(x.action,450,y+24,19,x.action==='deleted'?'#c0392b':x.action==='edited'?'#d68910':K,'bold');tx(x.by||'-',560,y+24);ls.forEach((l,k)=>tx(l,700,y+24+k*26));y+=h});
- flush();const name='sorting-change-log.pdf',blob=doc.output('blob');LASTP={doc,blob,name,file:new File([blob],name,{type:'application/pdf'})};
+ flush();cv.width=cv.height=1;const name='sorting-change-log.pdf',blob=doc.output('blob');LASTP={doc,blob,name,file:new File([blob],name,{type:'application/pdf'})};
  $('pdfout').innerHTML='<p class="tg">PDF ready ✓</p><div class="row2"><button id="shp">📤 Share PDF</button><button id="sav">⬇️ Download PDF</button><button id="opn">🔍 Open PDF in new tab</button></div><p class="tg">Preview:</p>'+PV.map(u=>`<img alt="Log page" src="${u}">`).join('');
  $('shp').onclick=sharePdf;$('sav').onclick=savePdf;$('opn').onclick=openPdf;say('PDF is ready. Use Share PDF or Download PDF.')}catch(e){say('Could not create the PDF: '+((e&&(e.code||e.message))||'error'))}};
 const ds0=Object.keys(days).sort();$('hm').value=(ds0.length?ds0[ds0.length-1]:today()).slice(0,7);render();
