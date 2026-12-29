@@ -9,7 +9,7 @@
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
+main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding-bottom:10px;border-bottom:3px solid #aa232f}.navs{margin-left:auto;display:flex;flex-direction:column;gap:6px}.navs .nav{margin-left:0;text-align:center}@media(min-width:600px){.navs{flex-direction:row}}#homelogo{display:block;line-height:0}.nav{margin-left:auto;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap;font-size:14px}.top img{height:60px;width:auto;background:#fff;border-radius:6px;padding:3px}h1{font-size:22px;margin:0}
 /* layout: one column on phones, two columns on desktop */
 .layout{display:flex;flex-direction:column}.left,.right{display:contents}
 #dchk{order:2}#dchk button{margin:6px 0}#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;max-width:92vw;padding:12px 16px;border-radius:10px;background:#17262b;color:#fff;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}#toast.show{display:block}#toast.ok{background:#0f6e5c}#toast.bad{background:#c0392b}
@@ -23,7 +23,7 @@ main{max-width:1180px;margin:0 auto;padding:14px}.top{display:flex;align-items:c
 /* form */
 details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:10px}
 summary{font-weight:700;cursor:pointer}summary span{float:right;color:var(--acc)}
-.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
+.dsel{display:grid;grid-template-columns:1fr 1.7fr 1.2fr;gap:6px}.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
 details[open] .g{animation:in .3s ease}@keyframes in{from{opacity:0;transform:translateY(-6px)}}
 label{display:flex;flex-direction:column;justify-content:space-between;font-size:14px;font-weight:600;color:var(--ink);min-width:0}.w{grid-column:1/-1}
 input,select,textarea{width:100%;min-width:0;height:44px;margin-top:4px;padding:8px 10px;font:inherit;font-size:16px!important;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
@@ -72,7 +72,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
 @media(max-width:600px){.tbl{font-size:12px}.tbl th,.tbl td{padding:6px 4px}.mini{padding:4px 6px}summary{font-size:17px}.g{gap:12px}input,select{height:48px}.wr input,.wr button{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="toast" role="status"></div><main>
-<header class="top"><img id="logo" alt="Macktiles Lanka logo"><div><h1>Daily Sorting Report</h1><small>Macktiles Lanka</small></div><a class="nav" href="sorting-summary.html">📈 Summary</a></header>
+<header class="top"><a href="index.html" id="homelogo" aria-label="Home"><img id="logo" alt="Macktiles Lanka logo"></a><div><h1>Daily Sorting Report</h1><small>Macktiles Lanka</small></div><div class="navs"><a class="nav" href="index.html">🏠 Home</a><a class="nav" href="sorting-summary.html">📈 Summary</a></div></header>
 <div class="layout">
  <div class="left">
   <div class="tools"><button id="un">↶ Undo</button><button id="re">↷ Redo</button><button id="clr">🗑 Clear</button></div>
@@ -96,7 +96,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
   </div>
  </div>
 </div>
-</main><script>/** @license
+</main><script type="text/plain" id="jspdfsrc">/** @license
  *
  * jsPDF - PDF Document creation from JavaScript
  * Version 2.5.1 Built on 2022-01-28T15:37:57.789Z
@@ -502,6 +502,9 @@ const SZ=['30x30','30x60','40x40','60x60','60x120','20x120','80x80'],LAYER=5.76,
 const ICON={Upper:'🔵',Lower:'🟠'},CC={Upper:'#1f6fb2',Lower:'#c4741a'};
 let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const today=()=>{const t=new Date();return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const LOW=false; // low-RAM mode is off: the PDF is always full quality
+function ensurePdf(){if(window.jspdf)return;const el=document.getElementById('jspdfsrc');if(!el)throw new Error('PDF library is missing');const s=document.createElement('script');s.textContent=el.textContent;document.head.appendChild(s);if(!window.jspdf)throw new Error('PDF library did not start')}
+let rT=0;function renderSoon(){clearTimeout(rT);rT=setTimeout(render,90)}
 function toast(msg,kind,ms=5000){const e=document.getElementById('toast');clearTimeout(toast.t);if(!msg){e.className='';return}e.textContent=msg;e.className='show '+(kind||'');if(ms)toast.t=setTimeout(()=>e.className='',ms)}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 window.addEventListener('error',e=>{try{toast('⚠️ Something went wrong: '+(e.message||'error'),'bad',9000)}catch(x){}});
@@ -511,14 +514,17 @@ const ago=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:00'))/
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),fmt=x=>+(+x).toFixed(2),sq=x=>fmt(x)+' SQM';
 const pc=n=>fmt(n)+(n===1?' Pancon':' Pancons'),pcnt=x=>x==null?'-':x.toFixed(1)+'%';
 const inp=(id,l,type='number',cls='')=>`<label class="${cls}">${l}${type=='area'?`<textarea id="${id}"></textarea>`:`<input id="${id}" type="${type}" ${type=='number'?'inputmode="decimal" step="any" min="0"':''}>`}</label>`;
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function dateField(){const y=new Date().getFullYear(),pad=n=>String(n).padStart(2,'0');
+ return `<div class="w" id="dwrap"><label>Report date<div class="dsel"><select class="ds" id="dd" aria-label="Day"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option value="${pad(i+1)}">${i+1}</option>`).join('')}</select><select class="ds" id="dm" aria-label="Month"><option value="">Month</option>${MON.map((m,i)=>`<option value="${pad(i+1)}">${m}</option>`).join('')}</select><select class="ds" id="dy" aria-label="Year"><option value="">Year</option>${[y-1,y,y+1].map(v=>`<option>${v}</option>`).join('')}</select></div></label><input type="hidden" id="date"></div>`}
 const sel=(id,l,o)=>`<label>${l}<select id="${id}"><option value="">Select</option>${o.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
 const box=(t,h,open,pre='',id='')=>`<details ${id?`id="${id}"`:''} ${open?'open':''}><summary>${t}</summary>${pre}<div class="g">${h}</div></details>`;
 $('f').innerHTML=
- box('📅 Date and kiln output',inp('date','Date','date','w')+inp('exec','Prepared by (Executive name)','text','w')+inp('kiu','🔵 Upper kiln output (SQM)')+inp('kil','🟠 Lower kiln output (SQM)'),true)+
+ box('📅 Date and kiln output',dateField()+inp('exec','Prepared by (Executive name)','text','w')+inp('kiu','🔵 Upper kiln output (SQM)')+inp('kil','🟠 Lower kiln output (SQM)'),true)+
  L.map(n=>box(`Line 0${n}<span id="e${n}"></span>`,sel('s'+n,'Tile size (cm)',SZ)+sel('c'+n,'Kiln channel',CHS)+inp('m'+n,'Pieces per minute')+inp('h'+n,'Run hours (day + night)')+inp('d'+n,'Day output (SQM)')+inp('n'+n,'Night output (SQM)')+DT.map((x,i)=>inp('x'+n+i,x+' (min)')).join('')+`<button class="w sec lc" data-n="${n}">Clear Line 0${n}</button>`,n==2,`<div class="bar"><i id="b${n}"></i></div><p class="tg" id="g${n}"></p>`,'ln'+n)).join('')+
  box('📦 Closing WIP',inp('ptot','Total Pancon qty (all Pancons)')+inp('risk','Risk level (Pancons in WIP)')+CHS.map(K=>`<div class="w wb ${K=='Upper'?'up':'lo'}"><b>${ICON[K]} ${K} kiln</b> <small>Each row: tile code, layers per Pancon, number of Pancons (1 layer = ${LAYER} SQM)</small><div id="wl${K}"></div><button id="add${K}">+ Add ${K} tile code</button><p class="tg" id="wsum${K}"></p></div>`).join('')+'<button id="clrW" class="w sec">Clear all WIP rows</button>',false)+
  box('📝 Remarks',inp('mi','Major issues','area','w')+inp('at','Actions taken','area','w')+inp('pi','Pending issues','area','w'),false);
-const els=[...$('f').querySelectorAll('input,textarea,select')];
+const els=[...$('f').querySelectorAll('input,textarea,select')].filter(e=>!e.classList.contains('ds'));
 const blank=k=>({c:'',l:'',q:'',n:'',k});
 let W=[blank('Upper'),blank('Lower')];
 els.forEach(e=>e.value=['risk','ptot','exec'].includes(e.id)&&d[e.id]!=null?d[e.id]:'');
@@ -554,7 +560,7 @@ function message(R){const W2=R.wip,al=R.level=='bad'?'\n🛑 *'+ALERT.bad+'*':R.
 
 /* ---------- screen ---------- */
 let R;
-function render(){
+function render(){syncDate();
  R=calc();const W2=R.wip;
  R.lines.forEach(l=>{const n=l.n;$('ln'+n).dataset.ch=l.ch;$('b'+n).style.width=Math.min(l.eff||0,100)+'%';$('e'+n).textContent=l.eff==null?'':pcnt(l.eff);$('g'+n).textContent=l.target?'Target: '+sq(l.target):'Enter tile size, pieces per minute and run hours to see the target'});
  CHS.forEach(K=>$('wsum'+K).textContent=`${pc(W2.A[K].q)} | ${fmt(W2.A[K].l)} layers | ${sq(W2.A[K].s)}`);
@@ -590,14 +596,14 @@ function askName(html,okLabel,onOk){const b=$('cchk');let nm='';try{nm=localStor
  const no=document.createElement('button');no.textContent='Cancel';no.className='sec';no.onclick=()=>{b.hidden=true};b.append(ok,no);b.hidden=false;b.scrollIntoView({block:'center',behavior:'smooth'})}
 function askBox(html,btns){const b=$('cchk');b.innerHTML=html;btns.forEach(([label,cls,fn])=>{const x=document.createElement('button');x.textContent=label;if(cls)x.className=cls;x.onclick=()=>{b.hidden=true;fn()};b.append(x)});b.hidden=false;b.scrollIntoView({block:'center',behavior:'smooth'})}
 const btn=()=>{$('un').disabled=I<=0&&!tm;$('re').disabled=I>=H.length-1};
-function snap(){clearTimeout(tm);tm=0;const j=state();if(j!==H[I]){H=H.slice(0,I+1);H.push(j);if(H.length>80)H.shift();I=H.length-1}btn()}
+function snap(){clearTimeout(tm);tm=0;const j=state();if(j!==H[I]){H=H.slice(0,I+1);H.push(j);if(H.length>40)H.shift();I=H.length-1}btn()}
 function restore(j){const o=JSON.parse(j);els.forEach(e=>e.value=o[e.id]!=null?o[e.id]:'');W=o.w.map(r=>({...blank('Upper'),...r}));prevDate=$('date').value;dirty=false;rows();render();save()}
 function go(k){if(tm)snap();const n=I+k;if(n<0||n>=H.length)return;I=n;restore(H[I]);btn()}
-$('f').addEventListener('input',e=>{if(e.target.id!=='date')dirty=true;render();save();clearTimeout(tm);tm=setTimeout(snap,500);btn()});
-$('f').addEventListener('change',e=>{if(e.target.id!=='date')dirty=true;render();save();clearTimeout(tm);tm=setTimeout(snap,500);btn()});
+$('f').addEventListener('input',e=>{if(e.target.id!=='date'&&!e.target.classList.contains('ds'))dirty=true;renderSoon();save();clearTimeout(tm);tm=setTimeout(snap,500);btn()});
+$('f').addEventListener('change',e=>{if(e.target.id!=='date'&&!e.target.classList.contains('ds'))dirty=true;render();save();clearTimeout(tm);tm=setTimeout(snap,500);btn()});
 $('un').onclick=()=>go(-1);$('re').onclick=()=>go(1);
 $('f').addEventListener('click',e=>{const b=e.target.closest('.lc');if(!b)return;const n=b.dataset.n;['s','c','m','h','d','n'].forEach(p=>$(p+n).value='');DT.forEach((_,i)=>$('x'+n+i).value='');render();save();snap();$('st').textContent='Line 0'+n+' cleared.'});
-$('clrW').onclick=()=>{W=[blank('Upper'),blank('Lower')];dirty=false;rows();render();save();snap();$('st').textContent='WIP rows cleared.'};
+$('clrW').onclick=()=>{W=[blank('Upper'),blank('Lower')];dirty=false;try{$('pv').innerHTML='';LAST=null}catch(e){}rows();render();save();snap();$('st').textContent='WIP rows cleared.'};
 CHS.forEach(K=>$('add'+K).onclick=()=>{W.push(blank(K));rows();render();save();snap()});
 $('clr').onclick=()=>{if(tm)snap();const rk=$('risk').value,pt=$('ptot').value,ex=$('exec').value;els.forEach(e=>e.value='');$('risk').value=rk||RISK;$('ptot').value=pt;$('exec').value=ex;$('date').value=today();prevDate=$('date').value;W=[blank('Upper'),blank('Lower')];rows();render();save();snap();$('st').textContent='Everything cleared (Total Pancon qty, risk level and your name are kept). Tap Undo to bring it back.'};
 
@@ -616,10 +622,10 @@ const saveBlob=async(blob,name,el)=>{
 const savePdf=()=>saveBlob(LAST.blob,LAST.name,$('st'));
 const openPdf=()=>{try{const w=window.open(URL.createObjectURL(LAST.blob),'_blank');$('st').textContent=w?'PDF opened in a new tab.':'The browser blocked the new tab. Allow pop-ups, or use the GitHub link.'}catch(e){$('st').textContent='Opening is blocked in this view. Use the GitHub link.'}};
 $('pdf').onclick=()=>{try{$('st').textContent='Creating PDF...';render();const R2=R;
- const doc=new jspdf.jsPDF(),cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');
+ ensurePdf();const doc=new jspdf.jsPDF(),cv=document.createElement('canvas'),S=LOW?.75:1;cv.width=Math.round(1240*S);cv.height=Math.round(1754*S);const g=cv.getContext('2d');g.scale(S,S);
  const G='#0f6e5c',K='#17262b',PV=[];let y=0,pg=0;
  const box=(x,yy,w,h,c)=>{g.fillStyle=c;g.fillRect(x,yy,w,h)},tx=(t,x,yy,sz=22,c=K,b='',al='left')=>{g.font=`${b} ${sz}px system-ui,sans-serif`;g.fillStyle=c;g.textAlign=al;g.fillText(t,x,yy)};
- const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);PV.push(u);if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
+ const flush=()=>{const u=cv.toDataURL('image/jpeg',.92);const th=document.createElement('canvas');th.width=LOW?600:900;th.height=Math.round(th.width*1754/1240);th.getContext('2d').drawImage(cv,0,0,th.width,th.height);PV.push(th.toDataURL('image/jpeg',.75));if(pg++)doc.addPage();doc.addImage(u,'JPEG',0,0,210,297)};
  const fresh=()=>{box(0,0,1240,1754,'#fff');y=60},need=h=>{if(y+h>1700){flush();fresh()}};
  const head=t=>{need(200);y+=20;tx(t,60,y+24,26,G,'bold');box(60,y+34,1120,3,G);y+=44};
  const table=(cols,ws,data)=>{const row=(r,i)=>{need(34);box(60,y,1120,34,i<0?G:i%2?'#eef3f2':'#fff');let x=60;r.forEach((c,j)=>{const o=c&&c.t!==undefined;tx(String(o?c.t:c),j?x+ws[j]-12:x+12,y+24,20,i<0?'#fff':o?c.c:K,i<0||o?'bold':'',j?'right':'left');x+=ws[j]});y+=34};row(cols,-1);data.forEach(row)};
@@ -638,7 +644,7 @@ $('pdf').onclick=()=>{try{$('st').textContent='Creating PDF...';render();const R
  need(70+34*(W2.rows.length+4));head('Closing WIP');table(['Kiln','Tile code','Layers','Pancons','Total layers','SQM'],[150,260,150,150,190,220],[...W2.rows.map(r=>[{t:r.k,c:CC[r.k]},r.c||'-',f2(r.l),f2(r.q),f2(r.tl),f2(r.s)]),...CHS.map(K=>[{t:K,c:CC[K]},'Subtotal','',f2(W2.A[K].q),f2(W2.A[K].l),f2(W2.A[K].s)]),['Total','','',f2(W2.pan),f2(W2.layers),f2(W2.sqm)]]);
  const nr=W2.rows.filter(r=>r.n);if(nr.length){y+=14;need(60);tx('Remarks by tile code',60,y+26,24,G,'bold');y+=44;nr.forEach(r=>{g.font='22px system-ui,sans-serif';let cur='';const out=[];(`${r.c||'-'} (${r.k}): ${r.n}`).split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>1100){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);out.forEach(l=>{need(32);tx(l,60,y+24);y+=32});y+=6})}
  head('Remarks');R2.rem.forEach(([k,t])=>{need(80);tx(k,60,y+28,22,G,'bold');y+=38;g.font='22px system-ui,sans-serif';let cur='';const out=[];(t||'-').split('\n').forEach(par=>{par.split(' ').forEach(o=>{if(cur&&g.measureText(cur+' '+o).width>1100){out.push(cur);cur=o}else cur=cur?cur+' '+o:o});out.push(cur);cur=''});out.forEach(l=>{need(32);tx(l,60,y+24);y+=32});y+=12});
- flush();
+ flush();cv.width=cv.height=1;
  const name=`sorting-report-${R2.date||today()}.pdf`,blob=doc.output('blob');
  LAST={doc,blob,name,file:new File([blob],name,{type:'application/pdf'})};
  $('pv').innerHTML='<p class="tg">PDF ready ✓</p><button id="shp">📤 Share PDF</button><button id="sav">⬇️ Download PDF</button><button id="opn">🔍 Open PDF in new tab</button><p class="tg">Preview (if saving does not work, press and hold an image to save it):</p>'+PV.map(u=>`<img alt="Report page" src="${u}">`).join('');
@@ -665,8 +671,8 @@ async function postForm(obj){const b=new URLSearchParams();b.set(FORM.key,JSON.s
 const TKEY='sortrep_tomb',tombs=()=>{try{return JSON.parse(localStorage.getItem(TKEY))||{}}catch(e){return{}}};
 const setTomb=(d,on)=>{const t=tombs();if(on)t[d]=Date.now();else delete t[d];try{localStorage.setItem(TKEY,JSON.stringify(t))}catch(e){}};
 const tombed=x=>{const tb=tombs()[x.date];return tb&&Date.now()-tb<9e5&&(x.ts||0)<tb};
-async function pullAll(){try{if(DOCS){const r=await fetch(CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return parseRecords(await r.text())}
- if(!GURL)return null;const r=await fetch(GURL,{redirect:'follow'}),o=await r.json();return Array.isArray(o)?o:null}catch(e){return null}}
+async function pullAll(ym){try{if(DOCS){const r=await fetch(CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return parseRecords(await r.text())}
+ if(!GURL)return null;const r=await fetch(GURL+(ym?(GURL.includes('?')?'&':'?')+'month='+ym:''),{redirect:'follow'}),o=await r.json();return Array.isArray(o)?o:null}catch(e){return null}}
 $('setup').hidden=!!MASTER_URL||DOCS;
 async function sendSheet(rec,leaving,entry){if(!hasSync())return{ok:false,msg:''};const s=rec.s,row=[s.upK,s.loK,s.kiln,s.day,s.night,s.sorted,s.kiln?+(s.sorted/s.kiln*100).toFixed(2):'',s.dtTot,s.pan,s.empty==null?'':s.empty,s.sqm,...L.map(n=>{const l=s.lines.find(x=>x.n===n);return l?l.out:''})];
  const body=JSON.stringify({date:rec.date,row,rec,entry,by:(()=>{try{return JSON.parse(rec.state).exec||''}catch(e){return ''}})()}),hd={'Content-Type':'text/plain;charset=utf-8'};
@@ -688,7 +694,7 @@ $('del').onclick=()=>{const d=$('date').value;if(!d){$('as').textContent='Choose
 let asT=0;
 const meaningful=r=>{const s=r.s;return s.kiln>0||s.sorted>0||s.dtTot>0||s.pan>0||s.sqm>0||/"(mi|at|pi)":"[^"]/.test(r.state)};
 async function autoSave(leaving,editor){clearTimeout(asT);asT=0;if(holdAuto){await dateCheck;if(holdAuto){$('as').textContent='Choose an option in the yellow box first, then save.';$('dchk').scrollIntoView({block:'center',behavior:'smooth'});return}}const rec=dayRecord();if(!rec.date||!meaningful(rec)){$('as').textContent='Nothing to save yet. Enter some data first.';return}
- if(rec.date!==confirmedDate){askBox(`<b>Is this the right report date?</b><br>${nice(rec.date)}<br><small>Saving puts this report in the Google Sheet under that date.</small>`,[['✓ Yes, save it for this date','',()=>{confirmedDate=rec.date;autoSave(leaving)}],['Change the date','sec',()=>{$('date').scrollIntoView({block:'center'});$('date').focus()}]]);return}
+ if(rec.date!==confirmedDate){askBox(`<b>Is this the right report date?</b><br>${nice(rec.date)}<br><small>Saving puts this report in the Google Sheet under that date.</small>`,[['✓ Yes, save it for this date','',()=>{confirmedDate=rec.date;autoSave(leaving)}],['Change the date','sec',()=>{$('dwrap').scrollIntoView({block:'center'})}]]);return}
  let old=loadDays()[rec.date],entry=null;
  if(!old&&hasSync()){toast('⏳ Checking the Sheet...','',0);old=await fetchDay(rec.date);toast('')}
  if(!old){let ex='';try{ex=JSON.parse(rec.state).exec||''}catch(e){}entry={t:new Date().toISOString(),by:ex,action:'created',changes:[]};rec.log=[entry]}
@@ -709,9 +715,11 @@ async function fetchDay(date){if(!hasSync())return loadDays()[date]||null;if(DOC
  if(rec){if(!(all[date]&&all[date].pending&&(all[date].ts||0)>(rec.ts||0)))all[date]=rec}else if(all[date]&&!all[date].pending)delete all[date];putDays(all);return all[date]||null}catch(e){return loadDays()[date]||null}}
 async function fetchRemote(){const o=await pullAll();if(!o)return false;const old=loadDays(),all={};o.forEach(x=>{if(x&&x.date&&x.s&&x.state&&!tombed(x))all[x.date]=x});Object.keys(old).forEach(k=>{if(old[k].pending&&(!all[k]||(old[k].ts||0)>(all[k].ts||0)))all[k]=old[k]});putDays(all);return true}
 function fillRec(rec){if(tm)snap();restore(rec.state);snap();confirmedDate=rec.date}
+function syncDate(){const v=$('date').value||'',p=v.split('-');if(p.length===3){[['dy',p[0]],['dm',p[1]],['dd',p[2]]].forEach(([id,x])=>{const s=$(id);if(s.value!==x){if(id==='dy'&&![...s.options].some(o=>o.value===x)){const o=document.createElement('option');o.textContent=x;s.append(o)}s.value=x}})}else{['dy','dm','dd'].forEach(id=>$(id).value='')}}
+['dd','dm','dy'].forEach(id=>$(id).addEventListener('change',e=>{e.stopPropagation();const y=$('dy').value,m=$('dm').value;let d=$('dd').value;if(!(y&&m&&d))return;const last=new Date(+y,+m,0).getDate();if(+d>last){d=String(last).padStart(2,'0');$('dd').value=d}const nv=y+'-'+m+'-'+d;if(nv!==$('date').value){$('date').value=nv;$('date').dispatchEvent(new Event('change',{bubbles:true}))}}));
 let dateCheck=Promise.resolve();
 $('date').addEventListener('change',()=>{const wasDirty=dirty;dateCheck=(async()=>{const nd=$('date').value;if(!nd||nd===prevDate)return;
- holdAuto=true;clearTimeout(asT);asT=0;$('as').textContent='Checking saved data for '+nd+'...';
+ holdAuto=true;clearTimeout(asT);asT=0;try{$('pv').innerHTML='';LAST=null}catch(e){}$('as').textContent='Checking saved data for '+nd+'...';await new Promise(r=>setTimeout(r,250));
  let rec=loadDays()[nd];if(hasSync()){if(rec)fetchDay(nd);else{toast('⏳ Looking for saved data for '+nd+'...','',0);rec=await fetchDay(nd);toast('')}}
  const cur=meaningful(dayRecord()),box=$('dchk');
  if(!rec){if(!cur){holdAuto=false;prevDate=nd;box.hidden=true;$('as').textContent='';return}
@@ -726,5 +734,5 @@ $('date').addEventListener('change',()=>{const wasDirty=dirty;dateCheck=(async()
  $('dl').onclick=()=>{fillRec(rec);holdAuto=false;box.hidden=true;($('as').textContent='Loaded the saved data for '+nd+' ✓',toast('✓ Loaded the saved data for '+nice(nd),'ok',3500))};
  $('dr').onclick=()=>{holdAuto=false;prevDate=nd;confirmedDate=nd;box.hidden=true;autoSave()};
  $('db').onclick=()=>{$('date').value=prevDate;holdAuto=false;box.hidden=true;render();save()}})()});
-rows();render();snap();prevDate=$('date').value;if(hasSync())fetchRemote();
+rows();render();snap();prevDate=$('date').value;
 </script></body></html>
