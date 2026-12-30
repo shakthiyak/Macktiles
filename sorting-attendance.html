@@ -129,6 +129,9 @@ async function range(coll,from,to){
   return Object.keys(localStorage).filter(k=>k.startsWith('v2/'+coll+'/')).map(k=>JSON.parse(localStorage.getItem(k))).filter(d=>d.date>=from&&d.date<=to);
 }
 const INFO='2875|Ranthun Mudiyanselage Chathura Mihiran Bandara Ranathunga|Senior Executive|Chathura;3028|Jayasinghe Mudiyanselage Kanishka Karunarathna Jayasingha|Executive|Kanishka;3128|Warisamana Dewage Viharathenne Gedara Kalpa Sanjana Piyasena|Executive|Kalpa;3187|Thellambura Vitharana Arachchige Kalana Priya Bhashitha|Executive|Kalana;3396|Warusha Hannadige Shakthi Chathuranga|Executive|Shakthi;211|Mannage Thusitha Pushpakumara|Supervisor|Thusitha;110|Liyanage Lahiru Sandaruwan|Forklift Operator|;166|Galabodage Gayan Perera|Forklift Operator|;203|Mullakankanamlage Sanjaya Pushpakumara|Forklift Operator|;2426|Ayagamage Dinusha Dhananjaya Fernando|Forklift Operator|;2620|Gunarathna Mudiyanselage Sanara Dilshan|Forklift Operator|Sanara;3065|Dulip Channa Kuruppuarachchi|Forklift Operator|;3106|Kodippili Arachchige Lahiru Sandaruwan|Forklift Operator|;3191|Udugaha Paththuwage Nadeeshan Dilsara|Forklift Operator|;2877|Kahawalage Gayan Pushpa Kumara|Helper|Gayan (2877);1015|Gamage Priyani Nandasiri|M.G.V. Operator|;1979|Nanmuni Sajith Sanjeewa De Silva|M.G.V. Operator|;2562|Liyanage Tharindu Lakmal|M.G.V. Operator|;2841|Jayakodige Pawan Randisa|Manufacturing Assistant|;421|Watabadda Arachchilage Priyangika Kumari|Cleaner|Priyangika;559|Kumara Ajantha Priyadarshani|Cleaner|Ajantha;162|Dewage Sunil Senarathna De Silva|Production Worker|;606|Danawardana Priyanka Lokuliyanage|Production Worker|;833|Vishan Juoe Dihut|Production Worker|;1512|Mathota Arachchige Wasantha Samaraweera|Production Worker|;1515|Karunagalage Imes Danuka|Production Worker|;1924|Wanigasekara Mudiyanselage Sarath Banda|Production Worker|;2604|Hettiarachchige Ravindu Teres Hettiarachchi|Production Worker|;2890|Kulathunga Arachchige Tharanga Pushpa Kumara|Production Worker|;2982|Kandabadage Samantha Priyadarshana|Production Worker|;2990|Bamunusinhage Udara Krishan Bamunusinha|Production Worker|;3086|Imbulagodage Don Hashan Indunil|Production Worker|;3181|Gunasekara Widana Mesthrige Sajith Tharaka Fernando|Production Worker|;3182|Pallage Tharindu Lakshan Jayathilaka|Production Worker|;3241|Vithanage Krishan Kawidu Ranga Kumara Perera|Production Worker|;3244|Thirimadurage Thilina Lakshan Soysa|Production Worker|;3289|Palansooriya Mohottalalage Pathum Madusankha Palansooriya|Production Worker|;3344|Sangarange Chandima Madusanka Perera|Production Worker|;3451|Amarathungage Reshan Thathsara Perera|Production Worker|Reshan';
+const isExec=p=>/Executive/.test(p.cat||'');
+const wish=p=>{const n=(p.wa||p.ph||'').replace(/\D/g,'').replace(/^0/,'94');return el('a',{href:'https://wa.me/'+n+'?text='+encodeURIComponent(`Happy Birthday ${p.name}! 🎂 Wishing you a wonderful year ahead.\n- Macktiles Sorting Department`),target:'_blank',rel:'noopener',textContent:'Send wish'})};
+const birthdays=()=>Object.values(staff()).filter(p=>p.g!=='Removed'&&p.dob?.slice(5)===iso(new Date()).slice(5));
 function staff(){
   const all={};
   for(const [g,t] of Object.entries(TEAMS))for(const s of t.m.split(',')){const i=s.indexOf(' ');all[s.slice(0,i)]={name:s.slice(i+1),g}}
@@ -168,7 +171,7 @@ async Attendance(n){
   const key=date+'_'+shift;
   const [saved,mv,lv]=await Promise.all([read('attendance/'+key),read('moves/'+date),read('leaves/'+date)]);
   if(n!==seq)return;
-  const members=sh=>Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&((mv?.m?.[id]||projectOf(id,date)||normal(p,date))===sh||mv?.c?.[sh]?.[id])).sort(byName);
+  const members=sh=>Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&!isExec(p)&&((mv?.m?.[id]||projectOf(id,date)||normal(p,date))===sh||mv?.c?.[sh]?.[id])).sort(byName);
   const list=members(shift),pair=shift==='D'?'G':shift==='G'?'D':'';
   const other=pair?await read('attendance/'+date+'_'+pair):null;if(n!==seq)return;
   const count=(title,ids,marks)=>{const c={P:0,H:0,A:0,L:0};ids.forEach(([id])=>{if(marks[id])c[marks[id]]++});return `${title}: total ${ids.length}, present ${c.P}, half day ${c.H}, absent ${c.A+c.L} (informed ${c.L})`};
@@ -180,7 +183,7 @@ async Attendance(n){
   for(const [id] of list)if(lv?.m?.[id]!==undefined)d.marks[id]||='L';
   const isCover=id=>mv?.c?.[shift]?.[id];
   const cover=async(id,on)=>{say('Saving…');try{const x=await read('moves/'+date,true)||{date,m:{}};x.c||={};x.c[shift]||={};if(on)x.c[shift][id]=on;else{delete x.c[shift][id];delete d.marks[id];delete d.notes[id]}await write('moves/'+date,x);d.dirty=true;find='';await render()}catch(e){say('Not saved. Check your connection.')}};
-  const coverBox=()=>{const len=pick([['full','Full day'],['half','Half day']],'full','Cover length'),who=pick(Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&!list.some(x=>x[0]===id)).sort(byName).map(([id,p])=>[id,`${p.name} (${id})`]),null,'Cover person');
+  const coverBox=()=>{const len=pick([['full','Full day'],['half','Half day']],'full','Cover length'),who=pick(Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&!isExec(p)&&!list.some(x=>x[0]===id)).sort(byName).map(([id,p])=>[id,`${p.name} (${id})`]),null,'Cover person');
     return el('details',{},el('summary',{textContent:'+ Duty cover'}),finder(who),row(who,len),row(btn('Add to this shift',()=>who.value&&cover(who.value,len.value))))};
   const filter=()=>{const t=find.trim().toLowerCase();document.querySelectorAll('#view li').forEach(li=>li.hidden=!li.querySelector('span').textContent.toLowerCase().includes(t))};
   const paint=()=>{
@@ -191,6 +194,7 @@ async Attendance(n){
       row(btn('‹',()=>{date=add(date,-1);render()},{className:'s',ariaLabel:'Previous day'}),dateBox(date,v=>{date=v;render()},'Date'),btn('›',()=>{date=add(date,1);render()},{className:'s',ariaLabel:'Next day'})),
       row(...['D','N','G',...projects(date).map(x=>x.id)].map(s=>btn(s==='G'?'General':SH[s],()=>{shift=s;render()},{ariaPressed:s===shift,className:'sh'+s}))),
       row(btn('+ New team',()=>{view='Staff';V.sp='project';render()})),
+      ...birthdays().map(p=>el('p',{className:'tag'},`🎂 Today is ${p.name}’s birthday. `,wish(p))),
       el('div',{id:'sum',textContent:`${hols()[date]?'Mercantile holiday: '+hols()[date]+'. ':''}${shift==='G'&&dow(date)===6?'Saturday half day. ':''}${shift==='G'&&dow(date)===0?'Sunday off. ':''}${dayName(date)}, ${shift==='G'?'General':TL[Object.keys(TEAMS).find(t=>rot(t,date)===shift)]||SH[shift]}: ${left} not marked. ${state}`}),
       el('div',{className:'tot'},el('div',{textContent:count(shift==='G'?'General':SH[shift],list,d.marks)}),el('div',{textContent:totals()})),
       el('input',{type:'search',className:'find',value:find,placeholder:'Type a name or number',ariaLabel:'Search names',oninput:e=>{find=e.target.value;filter()}}),
@@ -198,13 +202,13 @@ async Attendance(n){
       el('ul',{},...list.map(([id,p])=>el('li',{className:mv?.m?.[id]?'moved':''},el('span',{textContent:p.name},el('small',{textContent:id+(p.cat?', '+p.cat:'')+(mv?.m?.[id]?', temporary change':'')}),isCover(id)?el('small',{className:'tag',textContent:'Duty cover'+(isCover(id)==='half'?' (half day)':'')}):'',isCover(id)?el('a',{href:'#',textContent:'Remove cover',onclick:e=>{e.preventDefault();cover(id,false)}}):'',lv?.m?.[id]!==undefined?el('small',{className:'tag',textContent:'Informed leave '+lv.m[id]}):''),
         ...[['P','P'],['H','H'],['A','AB']].map(([m,t])=>{const b=btn(t,()=>set(id,m==='A'&&lv?.m?.[id]!==undefined?'L':m),{ariaPressed:d.marks[id]===m||(m==='A'&&d.marks[id]==='L'),ariaLabel:ST[m]+', '+p.name});b.dataset.m=m;return b}),...noteBox(d,id,p,paint)))),
       coverBox(),
-      row(el('input',{value:local('exec')||saved?.by||'',placeholder:'Executive name (required to save)',ariaLabel:'Executive name',id:'exec',oninput:e=>{try{localStorage.setItem('exec',e.target.value)}catch(x){}}})),
+      row(Object.assign(pick([['','Executive (required to save)'],...Object.values(staff()).filter(p=>p.g!=='Removed'&&isExec(p)).map(p=>[p.name,p.name])],saved?.by||local('exec'),'Executive'),{id:'exec',onchange:e=>{try{localStorage.setItem('exec',e.target.value)}catch(x){}}})),
       row(btn('Clear',()=>{d.marks={};d.notes={};for(const [id] of list)if(lv?.m?.[id]!==undefined)d.marks[id]='L';d.dirty=true;paint();say('Cleared. Press Save to keep the change.')}),btn('All present',()=>{list.forEach(([id])=>d.marks[id]||='P');d.dirty=true;paint()}),
         btn('Save',async()=>{
           const missing=list.filter(([id])=>!d.marks[id]).map(([,p])=>p.name);
           if(missing.length)return say(`Can’t save. Not marked: ${missing.join(', ')}`);
           if(!list.length)return say('Nobody is on this shift.');
-          const by=$('exec').value.trim();if(!by)return say('Enter the executive name before saving.');
+          const by=$('exec').value.trim();if(!by)return say('Choose the executive before saving.');
           say('Saving…');
           try{await write('attendance/'+key,{date,shift,team:SH[shift],by,marks:Object.fromEntries(list.map(([id])=>[id,d.marks[id]])),names:Object.fromEntries(list.map(([id,p])=>[id,p.name])),notes:Object.fromEntries(list.filter(([id])=>d.notes[id]||isCover(id)).map(([id])=>[id,[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': ')]))});delete drafts[key];await render();say(`✔ Saved: ${SH[shift].split(' ')[0]} attendance, ${date}, ${list.length} people`)}
           catch(e){say('Not saved. Check your access and connection, then try again.')}
@@ -236,7 +240,7 @@ async Attendance(n){
 },
 async Roster(n){
   const from=V.rf||=date.slice(0,8)+'01',to=V.rt||=add(add(from,31).slice(0,8)+'01',-1),mv=await range('moves',from,to);if(n!==seq)return;
-  const list=Object.entries(staff()).filter(([,p])=>p.g!=='Removed').sort(byName),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x]));
+  const list=Object.entries(staff()).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x]));
   const who=pick([['','All employees'],...list.map(([id,p])=>[id,`${p.name} (${id})`])],V.rw||'','Employee');who.onchange=()=>{V.rw=who.value;render()};
   const head=['Name','EPF',...ds.map(d=>d.slice(5)+' '+dayName(d).slice(0,2)+(hols()[d]?'*':''))];
   const rows=list.filter(([id])=>!V.rw||id===V.rw).map(([id,p])=>[p.name,id,...ds.map(d=>{const s=m[d]?.m?.[id]||(projectOf(id,d)?'T':normal(p,d));return (s==='G'&&dow(d)===6?'G½':s)+(m[d]?.m?.[id]?'↔':'')})]);
@@ -250,7 +254,7 @@ async Roster(n){
 },
 async Leave(n){
   const all=staff(),list=await range('leaves',date,add(date,60));if(n!==seq)return;
-  const who=pick([NONE,...Object.entries(all).filter(([,p])=>p.g!=='Removed').sort(byName).map(([id,p])=>[id,`${p.name} (${id})`])],'','Person'),why=el('input',{placeholder:'Reason (optional)',ariaLabel:'Reason',maxLength:100});
+  const who=pick([NONE,...Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName).map(([id,p])=>[id,`${p.name} (${id})`])],'','Person'),why=el('input',{placeholder:'Reason (optional)',ariaLabel:'Reason',maxLength:100});
   let a=date,b=date;
   const change=async(days,id,val)=>{say('Saving…');try{for(const d of days){const x=await read('leaves/'+d,true)||{date:d,m:{}};if(val===null)delete x.m[id];else x.m[id]=val;await write('leaves/'+d,x)}drafts={};await render();say(val===null?'✔ Leave removed':'✔ Leave saved')}catch(e){say('Not saved. Check your connection.')}};
   $('view').replaceChildren(el('h2',{textContent:'Add informed leave'}),finder(who),row(who),row(dateBox(a,v=>a=v,'From'),dateBox(b,v=>b=v,'To')),row(why),
@@ -294,13 +298,13 @@ async Report(n){
 async Staff(n){
   const moves=await range('moves',date,add(date,60));if(n!==seq)return;
   const all=staff(),people=Object.entries(all).sort(byName).map(([id,p])=>[id,`${p.name} (${id}, ${GL(p.g)})`]);
-  const who=pick([NONE,...people],'','Person'),to=pick([...Object.entries(SH).slice(0,4),['X','Back to normal']],'G','Temporary shift');
+  const who=pick([NONE,...people.filter(([id])=>!isExec(all[id]))],'','Person'),to=pick([...Object.entries(SH).slice(0,4),['X','Back to normal']],'G','Temporary shift');
   let a=date,b=date;
-  const who2=pick([NONE,...people],'','Person'),grp=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
-  const no=el('input',{placeholder:'EPF No (Emp No)',ariaLabel:'EPF number',inputMode:'numeric'}),full=el('input',{placeholder:'Full name',ariaLabel:'Full name'}),nm=el('input',{placeholder:'Calling name',ariaLabel:'Calling name'}),ph=el('input',{type:'tel',placeholder:'Phone number',ariaLabel:'Phone'}),wa=el('input',{type:'tel',placeholder:'WhatsApp number',ariaLabel:'WhatsApp'}),links=el('p');
+  const who2=pick([NONE,...people.filter(([id])=>!isExec(all[id]))],'','Person'),grp=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
+  const no=el('input',{placeholder:'EPF No (Emp No)',ariaLabel:'EPF number',inputMode:'numeric'}),full=el('input',{placeholder:'Full name',ariaLabel:'Full name'}),nm=el('input',{placeholder:'Calling name',ariaLabel:'Calling name'}),ph=el('input',{type:'tel',placeholder:'Phone number',ariaLabel:'Phone'}),wa=el('input',{type:'tel',placeholder:'WhatsApp number',ariaLabel:'WhatsApp'}),links=el('p'),dob=el('input',{type:'date',ariaLabel:'Birthday'});
   const cat=pick(['','Senior Executive','Executive','Supervisor','Operator','Forklift Operator','M.G.V. Operator','Manufacturing Assistant','Production Worker','Helper','Cleaner','Strapping Member'].map(c=>[c,c||'Work category']),'','Work category'),g3=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
   const edit=pick([['','New person'],...people],'','Person to edit');
-  edit.onchange=()=>{const id=edit.value,p=all[id];no.value=id;no.readOnly=!!id;full.value=p?.full||'';nm.value=p?.name||'';cat.value=p?.cat||'';g3.value=p?.g||'General';ph.value=p?.ph||'';wa.value=p?.wa||'';
+  edit.onchange=()=>{const id=edit.value,p=all[id];no.value=id;no.readOnly=!!id;full.value=p?.full||'';nm.value=p?.name||'';cat.value=p?.cat||'';g3.value=p?.g||'General';ph.value=p?.ph||'';wa.value=p?.wa||'';dob.value=p?.dob||'';
     const n=(p?.wa||'').replace(/\D/g,'').replace(/^0/,'94');links.replaceChildren(p?.ph?el('a',{href:'tel:'+p.ph,textContent:'📞 Call '}):'',n?el('a',{href:'https://wa.me/'+n,target:'_blank',rel:'noopener',textContent:' WhatsApp'}):'')};
   const hd=el('input',{type:'date',ariaLabel:'Holiday date'}),hn=el('input',{placeholder:'Holiday name',ariaLabel:'Holiday name'});
   const holSave=(d,name)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.holidays={...(c.holidays||HOL)};if(name)c.holidays[d]=name;else delete c.holidays[d];await write('settings/roster',c);cfg={people:{},...c};await render()});
@@ -318,11 +322,11 @@ async Staff(n){
     el('ul',{},...moves.sort((x,y)=>x.date.localeCompare(y.date)).flatMap(x=>Object.entries(x.m||{}).map(([id,v])=>el('li',{},el('span',{textContent:`${all[id]?.name||id} → ${SH[v]}`},el('small',{textContent:`${x.date} ${dayName(x.date)}`})),
       btn('✕',()=>run(async()=>{const y=await read('moves/'+x.date,true);delete y.m[id];await write('moves/'+x.date,y);await render()},'✔ Change removed'),{ariaLabel:'Remove change'}))))),
   ],emp=[
-    el('h2',{textContent:'Employee details'}),finder(edit),row(edit),row(no),row(full),row(nm),row(ph,wa),links,row(cat),row(g3),row(btn('Save employee',()=>{
+    el('h2',{textContent:'Employee details'}),finder(edit),row(edit),row(no),row(full),row(nm),row(ph,wa),links,el('small',{textContent:'Birthday'}),row(dob),row(cat),row(g3),row(btn('Save employee',()=>{
       const id=no.value.trim(),name=nm.value.trim();
       if(!/^\d+$/.test(id)||!name||!cat.value)return say('Enter the EPF number, calling name and work category.');
       if(!edit.value&&all[id])return say('That number already exists. Choose the person from the list to edit.');
-      run(()=>keep(id,{name,full:full.value.trim(),cat:cat.value,g:g3.value,ph:ph.value.trim(),wa:wa.value.trim()}),`✔ Saved: ${name} (${id})`);
+      run(()=>keep(id,{name,full:full.value.trim(),cat:cat.value,g:g3.value,ph:ph.value.trim(),wa:wa.value.trim(),dob:dob.value}),`✔ Saved: ${name} (${id})`);
     },{ariaPressed:true})),
     ...(url?[row(btn('Send employee list to Google Sheet',()=>run(async()=>{const c=await read('settings/roster',true)||{anchor:cfg.anchor};await write('settings/roster',c)})))]:[]),
   ],holiday=[
@@ -330,7 +334,7 @@ async Staff(n){
     el('ul',{},...Object.entries(hols()).sort().map(([d,t])=>el('li',{},el('span',{textContent:d+' '+t}),btn('✕',()=>holSave(d,''),{ariaLabel:'Remove '+t})))),
     el('h2',{textContent:'Roster start'}),el('p',{textContent:'Date of the “6” column on the printed roster'}),row(dateBox(cfg.anchor,v=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor=v;await write('settings/roster',c);cfg={people:{},...c}}),'Roster start'))];
   const pn=el('input',{placeholder:'Team name (optional)',ariaLabel:'Team name',maxLength:30}),chosen=new Set();let pa=date,pb=date;
-  const boxes=GROUPS.slice(0,4).flatMap(g=>[el('li',{},el('b',{textContent:GL(g)})),...Object.entries(all).filter(([,p])=>p.g===g).sort(byName).map(([id,p])=>el('li',{},el('label',{},el('input',{type:'checkbox',onchange:e=>e.target.checked?chosen.add(id):chosen.delete(id)}),` ${p.name} (${id})`)))]);
+  const boxes=GROUPS.slice(0,4).flatMap(g=>[el('li',{},el('b',{textContent:GL(g)})),...Object.entries(all).filter(([,p])=>p.g===g&&!isExec(p)).sort(byName).map(([id,p])=>el('li',{},el('label',{},el('input',{type:'checkbox',onchange:e=>e.target.checked?chosen.add(id):chosen.delete(id)}),` ${p.name} (${id})`)))]);
   const find2=el('input',{type:'search',className:'find',placeholder:'Type a name',ariaLabel:'Search members',oninput:e=>{const t=e.target.value.trim().toLowerCase();boxes.forEach(li=>li.hidden=!li.textContent.toLowerCase().includes(t))}});
   const saveProjects=(change,msg)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.projects=change(c.projects||[]);await write('settings/roster',c);cfg={people:{},...c};await render()},msg);
   const project=[el('h2',{textContent:'New team: tick people from any shift'}),row(pn),row(dateBox(pa,v=>pa=v,'From'),dateBox(pb,v=>pb=v,'To')),find2,el('ul',{},...boxes),
@@ -341,9 +345,11 @@ async Staff(n){
   const trs=[...master.querySelectorAll('tr')].slice(1);
   trs.forEach((tr,i)=>{tr.className='tap';tr.onclick=()=>{edit.value=active[i][0];edit.onchange();edit.scrollIntoView({behavior:'smooth'})}});
   const look=el('input',{type:'search',className:'find',placeholder:'Search the employee list',ariaLabel:'Search employee list',oninput:e=>{const t=e.target.value.trim().toLowerCase();trs.forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(t))}});
-  emp.unshift(el('h2',{textContent:`Employee list (${active.length})`}),el('p',{textContent:'Tap a name to edit the details below.'}),look,master);
+  emp.unshift(el('h2',{textContent:`Employee list (${active.length})`}),el('p',{textContent:'Tap a name to edit the details below.'}),look,master,pdfBtn());
+  const month=active.filter(([,p])=>p.dob?.slice(5,7)===iso(new Date()).slice(5,7)).sort((x,y)=>x[1].dob.slice(8).localeCompare(y[1].dob.slice(8)));
+  if(month.length)emp.unshift(el('h2',{textContent:'Birthdays this month'}),el('ul',{},...month.map(([,p])=>el('li',{},el('span',{textContent:p.name},el('small',{textContent:p.dob.slice(5)})),wish(p)))));
   $('view').replaceChildren(sub('sp',[['change','Shift change'],['emp','Employees'],['holiday','Holidays'],['project','New team']]),...({change,emp,holiday,project}[V.sp||'change']));
-  printOut('Staff',table(['EPF No','Full name','Calling name','Category','Group'],Object.entries(all).sort(byName).map(([id,p])=>[id,p.full||'',p.name,p.cat||'',GL(p.g)])));
+  printOut('Staff',table(['EPF No','Full name','Calling name','Category','Group','Birthday'],Object.entries(all).sort(byName).map(([id,p])=>[id,p.full||'',p.name,p.cat||'',GL(p.g),p.dob||''])));
 }};
 async function render(){
   const n=++seq;
