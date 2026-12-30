@@ -87,9 +87,9 @@ td.cD{color:#b86e00}td.cN{color:#2f45c4}td.cO{color:#c0262d}td.cG{color:#1d7a46}
 </main>
 <script>
 const TEAMS={
-Ravindu:{o:5,m:"2604 Ravindu,110 Lahiru (110),166 Gayan,3106 Lahiru 2,1979 Sajith,1512 Wasantha,3344 Chandima,2890 Tharanga,3241 Krishan,3289 Pathum"},
-Imesh:{o:1,m:"1515 Imesh,203 Sanjaya,3191 Nadeeshan,2701 Pathmakumara,2562 Tharindu,162 Sunil,2990 Udara,3086 Hashan,3244 Thilina,3181 Tharaka"},
-Pawan:{o:3,m:"2841 Pawan,2426 Dinusha,3065 Channa,1015 Nandasiri,2982 Samantha,1924 Sarathbanda,833 Vishan,606 Dhanawardhana,3182 Lakshan"}};
+Ravindu:{o:5},
+Imesh:{o:1},
+Pawan:{o:3}};
 const SH={D:'Day',N:'Night',G:'General (8.30–5.30)',O:'Off'},ST={P:'Present',L:'Informed leave',A:'Absent',H:'Half day'};
 const TL={Ravindu:'Shift 1 (Ravindu)',Imesh:'Shift 2 (Imesh)',Pawan:'Shift 3 (Pawan)'},GL=g=>TL[g]||g;
 const noteBox=(d,id,p,paint)=>{const open=d.notes[id]!==undefined;
@@ -128,14 +128,11 @@ async function range(coll,from,to){
   if(db){const q=await db.collection(coll).where('date','>=',from).where('date','<=',to).limit(1000).get();return q.docs.map(d=>d.data())}
   return Object.keys(localStorage).filter(k=>k.startsWith('v2/'+coll+'/')).map(k=>JSON.parse(localStorage.getItem(k))).filter(d=>d.date>=from&&d.date<=to);
 }
-const INFO='2875|Ranthun Mudiyanselage Chathura Mihiran Bandara Ranathunga|Senior Executive|Chathura;3028|Jayasinghe Mudiyanselage Kanishka Karunarathna Jayasingha|Executive|Kanishka;3128|Warisamana Dewage Viharathenne Gedara Kalpa Sanjana Piyasena|Executive|Kalpa;3187|Thellambura Vitharana Arachchige Kalana Priya Bhashitha|Executive|Kalana;3396|Warusha Hannadige Shakthi Chathuranga|Executive|Shakthi;211|Mannage Thusitha Pushpakumara|Supervisor|Thusitha;110|Liyanage Lahiru Sandaruwan|Forklift Operator|;166|Galabodage Gayan Perera|Forklift Operator|;203|Mullakankanamlage Sanjaya Pushpakumara|Forklift Operator|;2426|Ayagamage Dinusha Dhananjaya Fernando|Forklift Operator|;2620|Gunarathna Mudiyanselage Sanara Dilshan|Forklift Operator|Sanara;3065|Dulip Channa Kuruppuarachchi|Forklift Operator|;3106|Kodippili Arachchige Lahiru Sandaruwan|Forklift Operator|;3191|Udugaha Paththuwage Nadeeshan Dilsara|Forklift Operator|;2877|Kahawalage Gayan Pushpa Kumara|Helper|Gayan (2877);1015|Gamage Priyani Nandasiri|M.G.V. Operator|;1979|Nanmuni Sajith Sanjeewa De Silva|M.G.V. Operator|;2562|Liyanage Tharindu Lakmal|M.G.V. Operator|;2841|Jayakodige Pawan Randisa|Manufacturing Assistant|;421|Watabadda Arachchilage Priyangika Kumari|Cleaner|Priyangika;559|Kumara Ajantha Priyadarshani|Cleaner|Ajantha;162|Dewage Sunil Senarathna De Silva|Production Worker|;606|Danawardana Priyanka Lokuliyanage|Production Worker|;833|Vishan Juoe Dihut|Production Worker|;1512|Mathota Arachchige Wasantha Samaraweera|Production Worker|;1515|Karunagalage Imes Danuka|Production Worker|;1924|Wanigasekara Mudiyanselage Sarath Banda|Production Worker|;2604|Hettiarachchige Ravindu Teres Hettiarachchi|Production Worker|;2890|Kulathunga Arachchige Tharanga Pushpa Kumara|Production Worker|;2982|Kandabadage Samantha Priyadarshana|Production Worker|;2990|Bamunusinhage Udara Krishan Bamunusinha|Production Worker|;3086|Imbulagodage Don Hashan Indunil|Production Worker|;3181|Gunasekara Widana Mesthrige Sajith Tharaka Fernando|Production Worker|;3182|Pallage Tharindu Lakshan Jayathilaka|Production Worker|;3241|Vithanage Krishan Kawidu Ranga Kumara Perera|Production Worker|;3244|Thirimadurage Thilina Lakshan Soysa|Production Worker|;3289|Palansooriya Mohottalalage Pathum Madusankha Palansooriya|Production Worker|;3344|Sangarange Chandima Madusanka Perera|Production Worker|;3451|Amarathungage Reshan Thathsara Perera|Production Worker|Reshan';
 const isExec=p=>/Executive/.test(p.cat||'');
 const wish=p=>{const n=(p.wa||p.ph||'').replace(/\D/g,'').replace(/^0/,'94');return el('a',{href:'https://wa.me/'+n+'?text='+encodeURIComponent(`Happy Birthday ${p.name}! 🎂 Wishing you a wonderful year ahead.\n- Macktiles Sorting Department`),target:'_blank',rel:'noopener',textContent:'Send wish'})};
 const birthdays=()=>Object.values(staff()).filter(p=>p.g!=='Removed'&&p.dob?.slice(5)===iso(new Date()).slice(5));
 function staff(){
   const all={};
-  for(const [g,t] of Object.entries(TEAMS))for(const s of t.m.split(',')){const i=s.indexOf(' ');all[s.slice(0,i)]={name:s.slice(i+1),g}}
-  for(const row of INFO.split(';')){const [id,full,cat,call]=row.split('|');all[id]={name:call,g:'General',...all[id],full,cat}}
   for(const [id,p] of Object.entries(cfg.people||{}))all[id]={...all[id],...p,full:p.full||all[id]?.full||'',cat:p.cat||all[id]?.cat||''};
   return all;
 }
