@@ -70,6 +70,11 @@ td.cT{background:#7b3fe4!important;color:#fff!important;font-weight:700}td.w{whi
 @media print{@page{size:A4 landscape}}
 #status{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;padding:12px 14px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 4px 16px #0006;z-index:20}#status:empty{display:none}#status button{margin-left:8px;color:var(--ink)}
 main{padding-bottom:90px}tr.tap{cursor:pointer}
+td.cD,td.cN,td.cO,td.cG,td.cT{background:none!important;font-weight:700}
+td.cD{color:#b86e00}td.cN{color:#2f45c4}td.cO{color:#c0262d}td.cG{color:#1d7a46}td.cT{color:#7b3fe4!important}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) td.cD{color:#ffc52e}:root:not([data-theme=light]) td.cN{color:#93a4ff}:root:not([data-theme=light]) td.cO{color:#ff8f85}:root:not([data-theme=light]) td.cG{color:#6fd598}}
+@media print{@page{size:A4 landscape;margin:7mm}#print table{width:100%;font-size:8px}#print th,#print td{padding:2px 1px;white-space:normal;text-align:center}#print td:first-child{text-align:left}
+#print td.cD{color:#b86e00!important}#print td.cN{color:#2f45c4!important}#print td.cO{color:#c0262d!important}#print td.cG{color:#1d7a46!important}}
 </style>
 </head>
 <body>
@@ -123,15 +128,19 @@ async function range(coll,from,to){
   if(db){const q=await db.collection(coll).where('date','>=',from).where('date','<=',to).limit(1000).get();return q.docs.map(d=>d.data())}
   return Object.keys(localStorage).filter(k=>k.startsWith('v2/'+coll+'/')).map(k=>JSON.parse(localStorage.getItem(k))).filter(d=>d.date>=from&&d.date<=to);
 }
+const INFO='2875|Ranthun Mudiyanselage Chathura Mihiran Bandara Ranathunga|Senior Executive|Chathura;3028|Jayasinghe Mudiyanselage Kanishka Karunarathna Jayasingha|Executive|Kanishka;3128|Warisamana Dewage Viharathenne Gedara Kalpa Sanjana Piyasena|Executive|Kalpa;3187|Thellambura Vitharana Arachchige Kalana Priya Bhashitha|Executive|Kalana;3396|Warusha Hannadige Shakthi Chathuranga|Executive|Shakthi;211|Mannage Thusitha Pushpakumara|Supervisor|Thusitha;110|Liyanage Lahiru Sandaruwan|Forklift Operator|;166|Galabodage Gayan Perera|Forklift Operator|;203|Mullakankanamlage Sanjaya Pushpakumara|Forklift Operator|;2426|Ayagamage Dinusha Dhananjaya Fernando|Forklift Operator|;2620|Gunarathna Mudiyanselage Sanara Dilshan|Forklift Operator|Sanara;3065|Dulip Channa Kuruppuarachchi|Forklift Operator|;3106|Kodippili Arachchige Lahiru Sandaruwan|Forklift Operator|;3191|Udugaha Paththuwage Nadeeshan Dilsara|Forklift Operator|;2877|Kahawalage Gayan Pushpa Kumara|Helper|Gayan (2877);1015|Gamage Priyani Nandasiri|M.G.V. Operator|;1979|Nanmuni Sajith Sanjeewa De Silva|M.G.V. Operator|;2562|Liyanage Tharindu Lakmal|M.G.V. Operator|;2841|Jayakodige Pawan Randisa|Manufacturing Assistant|;421|Watabadda Arachchilage Priyangika Kumari|Cleaner|Priyangika;559|Kumara Ajantha Priyadarshani|Cleaner|Ajantha;162|Dewage Sunil Senarathna De Silva|Production Worker|;606|Danawardana Priyanka Lokuliyanage|Production Worker|;833|Vishan Juoe Dihut|Production Worker|;1512|Mathota Arachchige Wasantha Samaraweera|Production Worker|;1515|Karunagalage Imes Danuka|Production Worker|;1924|Wanigasekara Mudiyanselage Sarath Banda|Production Worker|;2604|Hettiarachchige Ravindu Teres Hettiarachchi|Production Worker|;2890|Kulathunga Arachchige Tharanga Pushpa Kumara|Production Worker|;2982|Kandabadage Samantha Priyadarshana|Production Worker|;2990|Bamunusinhage Udara Krishan Bamunusinha|Production Worker|;3086|Imbulagodage Don Hashan Indunil|Production Worker|;3181|Gunasekara Widana Mesthrige Sajith Tharaka Fernando|Production Worker|;3182|Pallage Tharindu Lakshan Jayathilaka|Production Worker|;3241|Vithanage Krishan Kawidu Ranga Kumara Perera|Production Worker|;3244|Thirimadurage Thilina Lakshan Soysa|Production Worker|;3289|Palansooriya Mohottalalage Pathum Madusankha Palansooriya|Production Worker|;3344|Sangarange Chandima Madusanka Perera|Production Worker|;3451|Amarathungage Reshan Thathsara Perera|Production Worker|Reshan';
 function staff(){
   const all={};
   for(const [g,t] of Object.entries(TEAMS))for(const s of t.m.split(',')){const i=s.indexOf(' ');all[s.slice(0,i)]={name:s.slice(i+1),g}}
-  return Object.assign(all,cfg.people);
+  for(const row of INFO.split(';')){const [id,full,cat,call]=row.split('|');all[id]={name:call,g:'General',...all[id],full,cat}}
+  for(const [id,p] of Object.entries(cfg.people||{}))all[id]={...all[id],...p,full:p.full||all[id]?.full||'',cat:p.cat||all[id]?.cat||''};
+  return all;
 }
 const rot=(team,d)=>{const n=Math.round((Date.parse(d)-Date.parse(cfg.anchor))/864e5);return 'DDNNOO'[(((n+TEAMS[team].o)%6)+6)%6]};
 const HOL={'2027-01-15':'Thai Pongal','2027-02-04':'Independence Day','2027-04-13':'Day before New Year','2027-04-14':'Sinhala & Tamil New Year','2027-05-01':'May Day','2027-05-20':'Day after Vesak','2027-08-15':'Milad-un-Nabi','2027-12-25':'Christmas'};
 const hols=()=>cfg.holidays||HOL,dow=d=>new Date(d+'T12:00').getDay();
 const normal=(p,d)=>p.g==='General'?(dow(d)===0||hols()[d]?'O':'G'):rot(p.g,d);
+const projects=d=>(cfg.projects||[]).filter(x=>x.from<=d&&x.to>=d),projectOf=(id,d)=>projects(d).find(x=>x.members.includes(id))?.id;
 const grid=(head,rows)=>{const t=table(head,rows);t.querySelectorAll('td').forEach(c=>{if(/^[DNOG]/.test(c.textContent)&&c.cellIndex>0&&c.textContent.length<9)c.className=c.textContent.includes('↔')?'cT':'c'+c.textContent[0]});return t};
 const days=(a,b)=>{const out=[];for(let d=a;d<=b&&out.length<62;d=add(d,1))out.push(d);return out};
 const pdfBtn=()=>window.claude?el('p',{textContent:'For PDF use Export → PDF at the top.'}):row(btn('View / save PDF',()=>window.print()));
@@ -159,7 +168,7 @@ async Attendance(n){
   const key=date+'_'+shift;
   const [saved,mv,lv]=await Promise.all([read('attendance/'+key),read('moves/'+date),read('leaves/'+date)]);
   if(n!==seq)return;
-  const members=sh=>Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&((mv?.m?.[id]||normal(p,date))===sh||mv?.c?.[sh]?.[id])).sort(byName);
+  const members=sh=>Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&((mv?.m?.[id]||projectOf(id,date)||normal(p,date))===sh||mv?.c?.[sh]?.[id])).sort(byName);
   const list=members(shift),pair=shift==='D'?'G':shift==='G'?'D':'';
   const other=pair?await read('attendance/'+date+'_'+pair):null;if(n!==seq)return;
   const count=(title,ids,marks)=>{const c={P:0,H:0,A:0,L:0};ids.forEach(([id])=>{if(marks[id])c[marks[id]]++});return `${title}: total ${ids.length}, present ${c.P}, half day ${c.H}, absent ${c.A+c.L} (informed ${c.L})`};
@@ -180,8 +189,9 @@ async Attendance(n){
     const set=(id,m)=>{d.marks[id]=m;d.dirty=true;paint()};
     $('view').replaceChildren(
       row(btn('‹',()=>{date=add(date,-1);render()},{className:'s',ariaLabel:'Previous day'}),dateBox(date,v=>{date=v;render()},'Date'),btn('›',()=>{date=add(date,1);render()},{className:'s',ariaLabel:'Next day'})),
-      row(...['D','N','G'].map(s=>btn(s==='G'?'General':SH[s],()=>{shift=s;render()},{ariaPressed:s===shift,className:'sh'+s}))),
-      el('div',{id:'sum',textContent:`${hols()[date]?'Mercantile holiday: '+hols()[date]+'. ':''}${shift==='G'&&dow(date)===6?'Saturday half day. ':''}${shift==='G'&&dow(date)===0?'Sunday off. ':''}${dayName(date)}, ${shift==='G'?'General':TL[Object.keys(TEAMS).find(t=>rot(t,date)===shift)]}: ${left} not marked. ${state}`}),
+      row(...['D','N','G',...projects(date).map(x=>x.id)].map(s=>btn(s==='G'?'General':SH[s],()=>{shift=s;render()},{ariaPressed:s===shift,className:'sh'+s}))),
+      row(btn('+ New team',()=>{view='Staff';V.sp='project';render()})),
+      el('div',{id:'sum',textContent:`${hols()[date]?'Mercantile holiday: '+hols()[date]+'. ':''}${shift==='G'&&dow(date)===6?'Saturday half day. ':''}${shift==='G'&&dow(date)===0?'Sunday off. ':''}${dayName(date)}, ${shift==='G'?'General':TL[Object.keys(TEAMS).find(t=>rot(t,date)===shift)]||SH[shift]}: ${left} not marked. ${state}`}),
       el('div',{className:'tot'},el('div',{textContent:count(shift==='G'?'General':SH[shift],list,d.marks)}),el('div',{textContent:totals()})),
       el('input',{type:'search',className:'find',value:find,placeholder:'Type a name or number',ariaLabel:'Search names',oninput:e=>{find=e.target.value;filter()}}),
       el('small',{textContent:'P present, H half day, AB absent, ✎ note. Informed leave shows as AB automatically.'}),
@@ -196,18 +206,18 @@ async Attendance(n){
           if(!list.length)return say('Nobody is on this shift.');
           const by=$('exec').value.trim();if(!by)return say('Enter the executive name before saving.');
           say('Saving…');
-          try{await write('attendance/'+key,{date,shift,by,marks:Object.fromEntries(list.map(([id])=>[id,d.marks[id]])),names:Object.fromEntries(list.map(([id,p])=>[id,p.name])),notes:Object.fromEntries(list.filter(([id])=>d.notes[id]||isCover(id)).map(([id])=>[id,[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': ')]))});delete drafts[key];await render();say(`✔ Saved: ${SH[shift].split(' ')[0]} attendance, ${date}, ${list.length} people`)}
+          try{await write('attendance/'+key,{date,shift,team:SH[shift],by,marks:Object.fromEntries(list.map(([id])=>[id,d.marks[id]])),names:Object.fromEntries(list.map(([id,p])=>[id,p.name])),notes:Object.fromEntries(list.filter(([id])=>d.notes[id]||isCover(id)).map(([id])=>[id,[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': ')]))});delete drafts[key];await render();say(`✔ Saved: ${SH[shift].split(' ')[0]} attendance, ${date}, ${list.length} people`)}
           catch(e){say('Not saved. Check your access and connection, then try again.')}
         },{ariaPressed:true})));
     $('view').append(row(btn('Copy for WhatsApp',async()=>{
-      const parts=(shift==='N'?['N']:['D','G']).map(c=>{
+      const parts=(shift==='D'||shift==='G'?['D','G']:[shift]).map(c=>{
         const sv=c===shift?saved:other,dr=c===shift?d:drafts[date+'_'+c],marks={...(dr?.dirty?dr.marks:sv?.marks)},ids=members(c);
         for(const [id] of ids)if(lv?.m?.[id]!==undefined)marks[id]||='L';
         const notes={};for(const [id] of ids){const t=dr?.dirty?dr.notes?.[id]:sv?.notes?.[id];notes[id]=(t||'').replace(/^Duty cover( \(half\))?(: )?/,'')}
         return{c,ids,marks,notes,by:sv?.by,done:sv&&!dr?.dirty}});
       const ids=parts.flatMap(p=>p.ids),marks=Object.assign({},...parts.map(p=>p.marks)),total={P:0,H:0,A:0,L:0};
       ids.forEach(([id])=>{if(marks[id])total[marks[id]]++});
-      const text=['*Sorting attendance*',`${date} ${dayName(date)} - ${shift==='N'?'Night':'Day + General'}`,'',`Total: ${ids.length}`,`Present: ${total.P}`,`Half day: ${total.H}`,`Absent: ${total.A+total.L}`];
+      const text=['*Sorting attendance*',`${date} ${dayName(date)} - ${shift==='D'||shift==='G'?'Day + General':SH[shift]}`,'',`Total: ${ids.length}`,`Present: ${total.P}`,`Half day: ${total.H}`,`Absent: ${total.A+total.L}`];
       const block=(title,rows)=>{if(rows.length)text.push('',`*${title}*`,...rows.map((x,i)=>`${i+1}. ${x}`))};
       const who=(m,tag)=>parts.flatMap(p=>p.ids.filter(([id])=>p.marks[id]===m).map(([id,x])=>x.name+(tag||'')+(p.notes[id]?' - '+p.notes[id]:'')));
       block('Absent',[...who('A'),...who('L',' (informed)')]);
@@ -229,7 +239,7 @@ async Roster(n){
   const list=Object.entries(staff()).filter(([,p])=>p.g!=='Removed').sort(byName),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x]));
   const who=pick([['','All employees'],...list.map(([id,p])=>[id,`${p.name} (${id})`])],V.rw||'','Employee');who.onchange=()=>{V.rw=who.value;render()};
   const head=['Name','EPF',...ds.map(d=>d.slice(5)+' '+dayName(d).slice(0,2)+(hols()[d]?'*':''))];
-  const rows=list.filter(([id])=>!V.rw||id===V.rw).map(([id,p])=>[p.name,id,...ds.map(d=>{const s=m[d]?.m?.[id]||normal(p,d);return (s==='G'&&dow(d)===6?'G½':s)+(m[d]?.m?.[id]?'↔':'')})]);
+  const rows=list.filter(([id])=>!V.rw||id===V.rw).map(([id,p])=>[p.name,id,...ds.map(d=>{const s=m[d]?.m?.[id]||(projectOf(id,d)?'T':normal(p,d));return (s==='G'&&dow(d)===6?'G½':s)+(m[d]?.m?.[id]?'↔':'')})]);
   const team=V.rv==='team';
   const h=team?['Team',...head.slice(2)]:head,body=team?[...Object.keys(TEAMS).map(k=>[TL[k],...ds.map(d=>rot(k,d))]),['General',...ds.map(d=>{const s=normal({g:'General'},d);return s==='G'&&dow(d)===6?'G½':s})]]:rows;
   const t=grid(h,body);
@@ -258,7 +268,7 @@ async Report(n){
     const x=c[id]||=[0,0,0,0,0,0,0],note=d.notes?.[id]||'',cv=note.startsWith('Duty cover');
     if(cv){if(m==='P'||m==='H')x[note.startsWith('Duty cover (half)')||m==='H'?5:4]++}else x[{P:0,H:1,L:2,A:3}[m]]++;
     if(hols()[d.date]&&(m==='P'||m==='H'))x[6]++;
-    ((reg[id]||={})[d.date]||=[]).push(d.shift+' '+(m==='L'||m==='A'?'AB':m)+(cv?' cover':''));
+    ((reg[id]||={})[d.date]||=[]).push((d.shift[0]==='p'?'T':d.shift)+' '+(m==='L'||m==='A'?'AB':m)+(cv?' cover':''));
   }
   const people=Object.entries(all).sort(byName);
   const who=pick([['','All employees'],...people.map(([id,p])=>[id,`${p.name} (${id})`])],V.w||'','Employee');who.onchange=()=>{V.w=who.value;render()};
@@ -284,11 +294,11 @@ async Report(n){
 async Staff(n){
   const moves=await range('moves',date,add(date,60));if(n!==seq)return;
   const all=staff(),people=Object.entries(all).sort(byName).map(([id,p])=>[id,`${p.name} (${id}, ${GL(p.g)})`]);
-  const who=pick([NONE,...people],'','Person'),to=pick([...Object.entries(SH),['X','Back to normal']],'G','Temporary shift');
+  const who=pick([NONE,...people],'','Person'),to=pick([...Object.entries(SH).slice(0,4),['X','Back to normal']],'G','Temporary shift');
   let a=date,b=date;
   const who2=pick([NONE,...people],'','Person'),grp=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
   const no=el('input',{placeholder:'EPF No (Emp No)',ariaLabel:'EPF number',inputMode:'numeric'}),full=el('input',{placeholder:'Full name',ariaLabel:'Full name'}),nm=el('input',{placeholder:'Calling name',ariaLabel:'Calling name'}),ph=el('input',{type:'tel',placeholder:'Phone number',ariaLabel:'Phone'}),wa=el('input',{type:'tel',placeholder:'WhatsApp number',ariaLabel:'WhatsApp'}),links=el('p');
-  const cat=pick(['','Operator','Helper','Forklift Operator','Strapping Member'].map(c=>[c,c||'Work category']),'','Work category'),g3=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
+  const cat=pick(['','Senior Executive','Executive','Supervisor','Operator','Forklift Operator','M.G.V. Operator','Manufacturing Assistant','Production Worker','Helper','Cleaner','Strapping Member'].map(c=>[c,c||'Work category']),'','Work category'),g3=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
   const edit=pick([['','New person'],...people],'','Person to edit');
   edit.onchange=()=>{const id=edit.value,p=all[id];no.value=id;no.readOnly=!!id;full.value=p?.full||'';nm.value=p?.name||'';cat.value=p?.cat||'';g3.value=p?.g||'General';ph.value=p?.ph||'';wa.value=p?.wa||'';
     const n=(p?.wa||'').replace(/\D/g,'').replace(/^0/,'94');links.replaceChildren(p?.ph?el('a',{href:'tel:'+p.ph,textContent:'📞 Call '}):'',n?el('a',{href:'https://wa.me/'+n,target:'_blank',rel:'noopener',textContent:' WhatsApp'}):'')};
@@ -319,13 +329,20 @@ async Staff(n){
     el('h2',{textContent:'Mercantile holidays'}),row(hd,hn),row(btn('Add holiday',()=>hd.value&&holSave(hd.value,hn.value.trim()||'Holiday'))),
     el('ul',{},...Object.entries(hols()).sort().map(([d,t])=>el('li',{},el('span',{textContent:d+' '+t}),btn('✕',()=>holSave(d,''),{ariaLabel:'Remove '+t})))),
     el('h2',{textContent:'Roster start'}),el('p',{textContent:'Date of the “6” column on the printed roster'}),row(dateBox(cfg.anchor,v=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor=v;await write('settings/roster',c);cfg={people:{},...c}}),'Roster start'))];
+  const pn=el('input',{placeholder:'Team name (optional)',ariaLabel:'Team name',maxLength:30}),chosen=new Set();let pa=date,pb=date;
+  const boxes=GROUPS.slice(0,4).flatMap(g=>[el('li',{},el('b',{textContent:GL(g)})),...Object.entries(all).filter(([,p])=>p.g===g).sort(byName).map(([id,p])=>el('li',{},el('label',{},el('input',{type:'checkbox',onchange:e=>e.target.checked?chosen.add(id):chosen.delete(id)}),` ${p.name} (${id})`)))]);
+  const find2=el('input',{type:'search',className:'find',placeholder:'Type a name',ariaLabel:'Search members',oninput:e=>{const t=e.target.value.trim().toLowerCase();boxes.forEach(li=>li.hidden=!li.textContent.toLowerCase().includes(t))}});
+  const saveProjects=(change,msg)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.projects=change(c.projects||[]);await write('settings/roster',c);cfg={people:{},...c};await render()},msg);
+  const project=[el('h2',{textContent:'New team: tick people from any shift'}),row(pn),row(dateBox(pa,v=>pa=v,'From'),dateBox(pb,v=>pb=v,'To')),find2,el('ul',{},...boxes),
+    row(btn('Create team',()=>{const name=pn.value.trim()||'New team';if(!chosen.size||pb<pa)return say('Check the dates and tick the members.');saveProjects(x=>[...x,{id:'p'+Date.now(),name,from:pa,to:pb,members:[...chosen]}],`✔ Saved: ${name}, ${chosen.size} people, ${pa} to ${pb}`)},{ariaPressed:true})),
+    el('h2',{textContent:'Saved teams'}),el('ul',{},...(cfg.projects||[]).map(x=>el('li',{},el('span',{textContent:x.name},el('small',{textContent:`${x.from} to ${x.to}: ${x.members.map(id=>all[id]?.name||id).join(', ')}`})),btn('✕',()=>saveProjects(l=>l.filter(y=>y.id!==x.id),'✔ Team removed'),{ariaLabel:'Remove '+x.name}))))];
   const active=Object.entries(all).filter(([,p])=>p.g!=='Removed').sort(byName);
   const master=table(['Name','EPF','Category','Shift'],active.map(([id,p])=>[p.name,id,p.cat||'-',GL(p.g)]));
   const trs=[...master.querySelectorAll('tr')].slice(1);
   trs.forEach((tr,i)=>{tr.className='tap';tr.onclick=()=>{edit.value=active[i][0];edit.onchange();edit.scrollIntoView({behavior:'smooth'})}});
   const look=el('input',{type:'search',className:'find',placeholder:'Search the employee list',ariaLabel:'Search employee list',oninput:e=>{const t=e.target.value.trim().toLowerCase();trs.forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(t))}});
   emp.unshift(el('h2',{textContent:`Employee list (${active.length})`}),el('p',{textContent:'Tap a name to edit the details below.'}),look,master);
-  $('view').replaceChildren(sub('sp',[['change','Shift change'],['emp','Employees'],['holiday','Holidays']]),...({change,emp,holiday}[V.sp||'change']));
+  $('view').replaceChildren(sub('sp',[['change','Shift change'],['emp','Employees'],['holiday','Holidays'],['project','New team']]),...({change,emp,holiday,project}[V.sp||'change']));
   printOut('Staff',table(['EPF No','Full name','Calling name','Category','Group'],Object.entries(all).sort(byName).map(([id,p])=>[id,p.full||'',p.name,p.cat||'',GL(p.g)])));
 }};
 async function render(){
@@ -335,6 +352,8 @@ async function render(){
   $('view').replaceChildren();$('print').replaceChildren();say('Loading…');
   try{
     const c=await read('settings/roster');if(c)cfg={anchor:cfg.anchor,people:{},...c};
+    for(const x of cfg.projects||[])SH[x.id]=x.name;
+    if(shift[0]==='p'&&!projects(date).some(x=>x.id===shift))shift='D';
     await V[view](n);
     if(url&&Date.now()-pulled>30000)refresh();
     if(n===seq)if($('status').textContent==='Loading…')say('');
