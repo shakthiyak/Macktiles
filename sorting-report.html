@@ -62,7 +62,7 @@ details[data-ch=Upper] .bar i{background:var(--up)}details[data-ch=Lower] .bar i
 .wg.warn{border:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--card))}.wg.warn .bar i{background:var(--warn)}.wg.warn p{color:var(--warn)}
 .wg.bad{border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 16%,var(--card));animation:bl 1s infinite}.wg.bad .bar i{background:var(--bad)}.wg.bad p{color:var(--bad)}
 @keyframes bl{50%{opacity:.65}}
-#sv.fill{background:var(--acc);color:var(--on)}
+button.big.fill{background:var(--acc);color:var(--on);font-size:18px;padding:16px}#pdf.big.fill{background:#aa232f;border-color:#aa232f;color:#fff}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #pdf.big.fill{background:#c8323f;border-color:#c8323f}}#wmsg{margin-top:12px}#wmsg pre{margin-top:10px}
 #hist .kp{margin-top:10px}.tblw{overflow-x:auto;margin-top:10px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th,.tbl td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.tbl th:first-child,.tbl td:first-child{text-align:left}.tbl th{color:var(--mut);font-weight:600}
 .mini{display:inline-block;width:auto;margin:0 0 0 4px;padding:4px 8px;font-size:12px}
@@ -84,15 +84,17 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px
   <div id="out">
    <p id="rd" class="rd"></p>
    <div id="cchk" class="wg warn" hidden></div>
-   <pre id="p"></pre>
-   <button id="sv" class="fill">💾 Save to Google Sheet</button>
-   <button id="del" class="sec">🗑 Delete the saved report for this date</button>
-   <a class="btn" id="wa" target="_blank" rel="noopener">💬 Send to WhatsApp</a>
-   <button id="cp">📄 Copy message</button>
-   <button id="pdf">📕 Create PDF report</button>
-   <details id="setup"><summary>⚙️ Google Sheet link</summary><div class="g"><label class="w">Web app URL (paste once)<input type="url" id="gsu" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label></div></details>
+   <button id="sv" class="fill big">1️⃣ 💾 Save to Google Sheet</button>
    <p id="as" role="status" class="tg"></p>
+   <button id="pdf" class="fill big">2️⃣ 📕 Create PDF report</button>
    <p id="st" role="status" class="tg"></p><div id="pv"></div>
+   <details id="wmsg"><summary>💬 WhatsApp message (open to view, copy or send)</summary>
+    <pre id="p"></pre>
+    <a class="btn" id="wa" target="_blank" rel="noopener">💬 Send to WhatsApp</a>
+    <button id="cp">📄 Copy message</button>
+   </details>
+   <button id="del" class="sec">🗑 Delete the saved report for this date</button>
+   <details id="setup"><summary>⚙️ Google Sheet link</summary><div class="g"><label class="w">Web app URL (paste once)<input type="url" id="gsu" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label></div></details>
   </div>
  </div>
 </div>
