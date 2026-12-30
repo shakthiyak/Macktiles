@@ -65,6 +65,11 @@ input,select{font-size:16px}
 td.cD{background:#ffc52e;color:#211800;font-weight:700}td.cN{background:#26347d;color:#fff;font-weight:700}td.cO{background:#f3c9c9;color:#7a1019;font-weight:700}td.cG{background:#cdebd5;color:#10421f;font-weight:700}
 .wrap{max-height:70vh;overflow:auto}td{white-space:nowrap}
 @media print{.wrap{max-height:none;overflow:visible}#print table{font-size:9px}td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+li.moved{border-left:6px solid #7b3fe4;background:color-mix(in srgb,#7b3fe4 16%,transparent)}
+td.cT{background:#7b3fe4!important;color:#fff!important;font-weight:700}td.w{white-space:normal;min-width:130px;vertical-align:top}
+@media print{@page{size:A4 landscape}}
+#status{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;padding:12px 14px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 4px 16px #0006;z-index:20}#status:empty{display:none}#status button{margin-left:8px;color:var(--ink)}
+main{padding-bottom:90px}tr.tap{cursor:pointer}
 </style>
 </head>
 <body>
@@ -90,10 +95,9 @@ const $=id=>document.getElementById(id);
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const add=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
-const now=new Date(),h=now.getHours();
-let shift=h>=6&&h<18?'D':'N';if(h<6)now.setDate(now.getDate()-1);
-let date=iso(now),view='Attendance',db=null,cfg={anchor:'2026-12-06',people:{}},drafts={},seq=0;
-const say=t=>$('status').textContent=t;
+const current=()=>{const now=new Date(),h=now.getHours();if(h<6)now.setDate(now.getDate()-1);return[iso(now),h>=6&&h<18?'D':'N']};
+let [date,shift]=current(),auto=date+shift,view='Attendance',db=null,cfg={anchor:'2026-12-06',people:{}},drafts={},seq=0;
+let timer;const say=t=>{clearTimeout(timer);const e=$('status');e.textContent=t;if(t&&t!=='Loading…'&&t!=='Saving…')timer=setTimeout(()=>{if(!e.querySelector('button'))e.textContent=''},8000)};
 const local=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
 const URL0='https://script.google.com/macros/s/AKfycbwrTqZrvejfTxz2Rg8XAr3yib8MJAuvdvrov5-Plvg8Q1ImiH7OnqDEonXGqfuTj2Qg/exec';
 const url=window.claude?'':'https://script.google.com/macros/s/AKfycbwrTqZrvejfTxz2Rg8XAr3yib8MJAuvdvrov5-Plvg8Q1ImiH7OnqDEonXGqfuTj2Qg/exec';
@@ -111,7 +115,7 @@ async function read(path,fresh){
   return JSON.parse(localStorage.getItem('v2/'+path)||'null');
 }
 async function write(path,data){
-  if(url){await sheet({op:'set',path,data:path.startsWith('leaves/')||path.startsWith('attendance/')?{...data,staff:staff()}:data});(cache||={})[path]=data;keepCache();return}
+  if(url){await sheet({op:'set',path,data:path.startsWith('moves/')?data:{...data,staff:{...staff(),...data.people}}});(cache||={})[path]=data;keepCache();return}
   if(db)await db.doc(path).set(data);else localStorage.setItem('v2/'+path,JSON.stringify(data));
 }
 async function range(coll,from,to){
@@ -128,8 +132,9 @@ const rot=(team,d)=>{const n=Math.round((Date.parse(d)-Date.parse(cfg.anchor))/8
 const HOL={'2027-01-15':'Thai Pongal','2027-02-04':'Independence Day','2027-04-13':'Day before New Year','2027-04-14':'Sinhala & Tamil New Year','2027-05-01':'May Day','2027-05-20':'Day after Vesak','2027-08-15':'Milad-un-Nabi','2027-12-25':'Christmas'};
 const hols=()=>cfg.holidays||HOL,dow=d=>new Date(d+'T12:00').getDay();
 const normal=(p,d)=>p.g==='General'?(dow(d)===0||hols()[d]?'O':'G'):rot(p.g,d);
-const grid=(head,rows)=>{const t=table(head,rows);t.querySelectorAll('td').forEach(c=>{if(/^[DNOG]/.test(c.textContent)&&c.cellIndex>0&&c.textContent.length<9)c.className='c'+c.textContent[0]});return t};
+const grid=(head,rows)=>{const t=table(head,rows);t.querySelectorAll('td').forEach(c=>{if(/^[DNOG]/.test(c.textContent)&&c.cellIndex>0&&c.textContent.length<9)c.className=c.textContent.includes('↔')?'cT':'c'+c.textContent[0]});return t};
 const days=(a,b)=>{const out=[];for(let d=a;d<=b&&out.length<62;d=add(d,1))out.push(d);return out};
+const pdfBtn=()=>window.claude?el('p',{textContent:'For PDF use Export → PDF at the top.'}):row(btn('View / save PDF',()=>window.print()));
 function exportRows(name,rows){
   const clean=v=>String(v).replace(/[\t\r\n]+/g,' ').replace(/^[=+\-@]/,"'$&");
   if(window.claude)return navigator.clipboard.writeText(rows.map(r=>r.map(clean).join('\t')).join('\n')).then(()=>say('Copied'),()=>say('Copy is blocked here.'));
@@ -143,8 +148,9 @@ const btn=(text,fn,p={})=>el('button',{textContent:text,onclick:fn,...p});
 const pick=(entries,value,label)=>{const s=el('select',{ariaLabel:label},...entries.map(([v,t])=>el('option',{value:v,textContent:t})));if(value)s.value=value;return s};
 const byName=(a,b)=>a[1].name.localeCompare(b[1].name);
 const dayName=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'});
-const finder=sel=>{const all=[...sel.options];return el('input',{type:'search',className:'find',placeholder:'Type a name or number',ariaLabel:'Search names',oninput:e=>{const t=e.target.value.trim().toLowerCase();sel.replaceChildren(...all.filter(o=>o.textContent.toLowerCase().includes(t)))}})};
+const finder=sel=>{const all=[...sel.options];return el('input',{type:'search',className:'find',placeholder:'Type a name or number',ariaLabel:'Search names',oninput:e=>{const t=e.target.value.trim().toLowerCase();sel.replaceChildren(...all.filter(o=>!o.value||o.textContent.toLowerCase().includes(t)));sel.value=''}})};
 let find='';
+const NONE=['','Choose a person'],sub=(key,items)=>row(...items.map(([k,t])=>btn(t,()=>{V[key]=k;render()},{ariaPressed:(V[key]||items[0][0])===k})));
 const dateBox=(value,fn,label)=>el('input',{type:'date',value,ariaLabel:label,onchange:e=>e.target.value&&fn(e.target.value)});
 const row=(...k)=>el('div',{className:'row'},...k);
 
@@ -179,7 +185,7 @@ async Attendance(n){
       el('div',{className:'tot'},el('div',{textContent:count(shift==='G'?'General':SH[shift],list,d.marks)}),el('div',{textContent:totals()})),
       el('input',{type:'search',className:'find',value:find,placeholder:'Type a name or number',ariaLabel:'Search names',oninput:e=>{find=e.target.value;filter()}}),
       el('small',{textContent:'P present, H half day, AB absent, ✎ note. Informed leave shows as AB automatically.'}),
-      el('ul',{},...list.map(([id,p])=>el('li',{},el('span',{textContent:p.name},el('small',{textContent:id+(p.cat?', '+p.cat:'')+(mv?.m?.[id]?', temporary change':'')}),isCover(id)?el('small',{className:'tag',textContent:'Duty cover'+(isCover(id)==='half'?' (half day)':'')}):'',isCover(id)?el('a',{href:'#',textContent:'Remove cover',onclick:e=>{e.preventDefault();cover(id,false)}}):'',lv?.m?.[id]!==undefined?el('small',{className:'tag',textContent:'Informed leave '+lv.m[id]}):''),
+      el('ul',{},...list.map(([id,p])=>el('li',{className:mv?.m?.[id]?'moved':''},el('span',{textContent:p.name},el('small',{textContent:id+(p.cat?', '+p.cat:'')+(mv?.m?.[id]?', temporary change':'')}),isCover(id)?el('small',{className:'tag',textContent:'Duty cover'+(isCover(id)==='half'?' (half day)':'')}):'',isCover(id)?el('a',{href:'#',textContent:'Remove cover',onclick:e=>{e.preventDefault();cover(id,false)}}):'',lv?.m?.[id]!==undefined?el('small',{className:'tag',textContent:'Informed leave '+lv.m[id]}):''),
         ...[['P','P'],['H','H'],['A','AB']].map(([m,t])=>{const b=btn(t,()=>set(id,m==='A'&&lv?.m?.[id]!==undefined?'L':m),{ariaPressed:d.marks[id]===m||(m==='A'&&d.marks[id]==='L'),ariaLabel:ST[m]+', '+p.name});b.dataset.m=m;return b}),...noteBox(d,id,p,paint)))),
       coverBox(),
       row(el('input',{value:local('exec')||saved?.by||'',placeholder:'Executive name (required to save)',ariaLabel:'Executive name',id:'exec',oninput:e=>{try{localStorage.setItem('exec',e.target.value)}catch(x){}}})),
@@ -190,9 +196,29 @@ async Attendance(n){
           if(!list.length)return say('Nobody is on this shift.');
           const by=$('exec').value.trim();if(!by)return say('Enter the executive name before saving.');
           say('Saving…');
-          try{await write('attendance/'+key,{date,shift,by,marks:Object.fromEntries(list.map(([id])=>[id,d.marks[id]])),names:Object.fromEntries(list.map(([id,p])=>[id,p.name])),notes:Object.fromEntries(list.filter(([id])=>d.notes[id]||isCover(id)).map(([id])=>[id,[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': ')]))});delete drafts[key];await render();say(db?'Saved':url?'Saved':'Saved on this device only')}
+          try{await write('attendance/'+key,{date,shift,by,marks:Object.fromEntries(list.map(([id])=>[id,d.marks[id]])),names:Object.fromEntries(list.map(([id,p])=>[id,p.name])),notes:Object.fromEntries(list.filter(([id])=>d.notes[id]||isCover(id)).map(([id])=>[id,[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': ')]))});delete drafts[key];await render();say(`✔ Saved: ${SH[shift].split(' ')[0]} attendance, ${date}, ${list.length} people`)}
           catch(e){say('Not saved. Check your access and connection, then try again.')}
         },{ariaPressed:true})));
+    $('view').append(row(btn('Copy for WhatsApp',async()=>{
+      const parts=(shift==='N'?['N']:['D','G']).map(c=>{
+        const sv=c===shift?saved:other,dr=c===shift?d:drafts[date+'_'+c],marks={...(dr?.dirty?dr.marks:sv?.marks)},ids=members(c);
+        for(const [id] of ids)if(lv?.m?.[id]!==undefined)marks[id]||='L';
+        const notes={};for(const [id] of ids){const t=dr?.dirty?dr.notes?.[id]:sv?.notes?.[id];notes[id]=(t||'').replace(/^Duty cover( \(half\))?(: )?/,'')}
+        return{c,ids,marks,notes,by:sv?.by,done:sv&&!dr?.dirty}});
+      const ids=parts.flatMap(p=>p.ids),marks=Object.assign({},...parts.map(p=>p.marks)),total={P:0,H:0,A:0,L:0};
+      ids.forEach(([id])=>{if(marks[id])total[marks[id]]++});
+      const text=['*Sorting attendance*',`${date} ${dayName(date)} - ${shift==='N'?'Night':'Day + General'}`,'',`Total: ${ids.length}`,`Present: ${total.P}`,`Half day: ${total.H}`,`Absent: ${total.A+total.L}`];
+      const block=(title,rows)=>{if(rows.length)text.push('',`*${title}*`,...rows.map((x,i)=>`${i+1}. ${x}`))};
+      const who=(m,tag)=>parts.flatMap(p=>p.ids.filter(([id])=>p.marks[id]===m).map(([id,x])=>x.name+(tag||'')+(p.notes[id]?' - '+p.notes[id]:'')));
+      block('Absent',[...who('A'),...who('L',' (informed)')]);
+      block('Half day',who('H'));
+      block('Duty cover',parts.flatMap(p=>p.ids.filter(([id])=>mv?.c?.[p.c]?.[id]&&(p.marks[id]==='P'||p.marks[id]==='H')).map(([id,x])=>x.name+(mv.c[p.c][id]==='half'?' (half)':''))));
+      if(parts.some(p=>p.ids.length&&!p.done))text.push('','(Not saved yet)');
+      const by=[...new Set(parts.map(p=>p.by).filter(Boolean))];if(by.length)text.push('','By: '+by.join(', '));
+      const msg=text.join('\n');
+      try{await navigator.clipboard.writeText(msg);say('Copied. Paste it into WhatsApp.')}
+      catch(e){const a=el('textarea',{value:msg,readOnly:true,rows:12,ariaLabel:'Message'});a.style.width='100%';$('view').append(a);a.select();say('Select the text and copy it.')}
+    })));
     filter();
     printOut(`Attendance ${date} ${dayName(date)}, ${SH[shift]} (${state}${saved?.by?', saved by '+saved.by:''}). ${count(SH[shift].split(' ')[0],list,d.marks)}. ${totals()}`,table(['EPF No','Name','Category','Status','Note','Signature'],list.map(([id,p])=>[id,p.full||p.name,p.cat||'',ST[d.marks[id]]||'',[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': '),''])));
   };
@@ -203,25 +229,30 @@ async Roster(n){
   const list=Object.entries(staff()).filter(([,p])=>p.g!=='Removed').sort(byName),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x]));
   const who=pick([['','All employees'],...list.map(([id,p])=>[id,`${p.name} (${id})`])],V.rw||'','Employee');who.onchange=()=>{V.rw=who.value;render()};
   const head=['Name','EPF',...ds.map(d=>d.slice(5)+' '+dayName(d).slice(0,2)+(hols()[d]?'*':''))];
-  const rows=list.filter(([id])=>!V.rw||id===V.rw).map(([id,p])=>[p.name,id,...ds.map(d=>{const s=m[d]?.m?.[id]||normal(p,d);return s==='G'&&dow(d)===6?'G½':s})]);
-  const t=grid(head,rows);
-  $('view').replaceChildren(row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),finder(who),row(who),el('p',{textContent:'D day, N night, G general, O off, * mercantile holiday'}),t,row(btn('Download roster',()=>exportRows('roster_'+from+'_'+to,[head,...rows]))));
-  printOut(`Roster ${from} to ${to}`,t.cloneNode(true));
+  const rows=list.filter(([id])=>!V.rw||id===V.rw).map(([id,p])=>[p.name,id,...ds.map(d=>{const s=m[d]?.m?.[id]||normal(p,d);return (s==='G'&&dow(d)===6?'G½':s)+(m[d]?.m?.[id]?'↔':'')})]);
+  const team=V.rv==='team';
+  const h=team?['Team',...head.slice(2)]:head,body=team?[...Object.keys(TEAMS).map(k=>[TL[k],...ds.map(d=>rot(k,d))]),['General',...ds.map(d=>{const s=normal({g:'General'},d);return s==='G'&&dow(d)===6?'G½':s})]]:rows;
+  const t=grid(h,body);
+  $('view').replaceChildren(sub('rv',[['emp','Employee wise'],['team','Team wise']]),
+    row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),...(team?[]:[finder(who),row(who)]),
+    el('p',{textContent:'D day, N night, G general, O off'+(team?'':', ↔ temporary change')+', * holiday'}),t,pdfBtn(),row(btn('Download roster',()=>exportRows('roster_'+from+'_'+to,[h,...body]))));
+  printOut(`Sorting roster ${from} to ${to}`,t.cloneNode(true));
 },
 async Leave(n){
   const all=staff(),list=await range('leaves',date,add(date,60));if(n!==seq)return;
-  const who=pick(Object.entries(all).filter(([,p])=>p.g!=='Removed').sort(byName).map(([id,p])=>[id,`${p.name} (${id})`]),null,'Person'),why=el('input',{placeholder:'Reason (optional)',ariaLabel:'Reason',maxLength:100});
+  const who=pick([NONE,...Object.entries(all).filter(([,p])=>p.g!=='Removed').sort(byName).map(([id,p])=>[id,`${p.name} (${id})`])],'','Person'),why=el('input',{placeholder:'Reason (optional)',ariaLabel:'Reason',maxLength:100});
   let a=date,b=date;
-  const change=async(days,id,val)=>{say('Saving…');try{for(const d of days){const x=await read('leaves/'+d,true)||{date:d,m:{}};if(val===null)delete x.m[id];else x.m[id]=val;await write('leaves/'+d,x)}drafts={};await render();say('Saved')}catch(e){say('Not saved. Check your connection.')}};
+  const change=async(days,id,val)=>{say('Saving…');try{for(const d of days){const x=await read('leaves/'+d,true)||{date:d,m:{}};if(val===null)delete x.m[id];else x.m[id]=val;await write('leaves/'+d,x)}drafts={};await render();say(val===null?'✔ Leave removed':'✔ Leave saved')}catch(e){say('Not saved. Check your connection.')}};
   $('view').replaceChildren(el('h2',{textContent:'Add informed leave'}),finder(who),row(who),row(dateBox(a,v=>a=v,'From'),dateBox(b,v=>b=v,'To')),row(why),
     row(btn('Add leave',()=>{
+      if(!who.value)return say('Choose a person.');
       if(b<a||b>add(a,30))return say('Choose an end date within 31 days of the start.');
       const days=[];for(let d=a;d<=b;d=add(d,1))days.push(d);change(days,who.value,why.value.trim());
     },{ariaPressed:true})),el('h2',{textContent:'Coming leave'}),
     el('ul',{},...list.sort((x,y)=>x.date.localeCompare(y.date)).flatMap(x=>Object.entries(x.m).map(([id,t])=>el('li',{},el('span',{textContent:`${x.date} ${all[id]?.name||id}`},el('small',{textContent:t})),btn('✕',()=>change([x.date],id,null),{ariaLabel:'Remove leave'}))))));
 },
 async Report(n){
-  const from=V.from||=date.slice(0,8)+'01',to=V.to||=date,docs=await range('attendance',from,to);if(n!==seq)return;
+  const from=V.from||=date.slice(0,8)+'01',to=V.to||=date,docs=await range('attendance',from,to),mv=await range('moves',from,to),lv=await range('leaves',from,to);if(n!==seq)return;
   const all=staff(),ds=days(from,to),c={},reg={};
   for(const d of docs)for(const [id,m] of Object.entries(d.marks||{})){
     const x=c[id]||=[0,0,0,0,0,0,0],note=d.notes?.[id]||'',cv=note.startsWith('Duty cover');
@@ -229,21 +260,33 @@ async Report(n){
     if(hols()[d.date]&&(m==='P'||m==='H'))x[6]++;
     ((reg[id]||={})[d.date]||=[]).push(d.shift+' '+(m==='L'||m==='A'?'AB':m)+(cv?' cover':''));
   }
-  const list=Object.entries(all).filter(([id])=>c[id]).sort(byName);
-  const who=pick([['','All employees'],...list.map(([id,p])=>[id,`${p.name} (${id})`])],V.w||'','Employee');who.onchange=()=>{V.w=who.value;render()};
-  const sel=list.filter(([id])=>!V.w||id===V.w);
-  const head=['EPF','Name','Present','Half','Informed','Absent','Cover full','Cover half','Holiday worked'],rows=sel.map(([id,p])=>[id,p.full||p.name,...c[id]]);
-  const h2=['EPF','Name',...ds.map(d=>d.slice(5))],r2=sel.map(([id,p])=>[id,p.name,...ds.map(d=>reg[id]?.[d]?.join(', ')||'')]);
-  const a=table(head,rows),b=table(h2,r2);
-  $('view').replaceChildren(row(dateBox(from,v=>{V.from=v;render()},'From'),dateBox(to,v=>{V.to=v;render()},'To')),finder(who),row(who),el('p',{textContent:`${docs.length} saved sheets counted`}),a,el('h2',{textContent:'Daily register'}),b,
-    row(btn('Download for HR',()=>exportRows('attendance_'+from+'_'+to,[head,...rows,[],h2,...r2]))));
-  printOut(`Attendance report ${from} to ${to}`,a.cloneNode(true),b.cloneNode(true));
+  const people=Object.entries(all).sort(byName);
+  const who=pick([['','All employees'],...people.map(([id,p])=>[id,`${p.name} (${id})`])],V.w||'','Employee');who.onchange=()=>{V.w=who.value;render()};
+  const mine=id=>!V.w||id===V.w,nm=id=>all[id]?.name||id,sort=x=>x.sort((p,q)=>p[0].localeCompare(q[0]));
+  const sel=people.filter(([id])=>c[id]&&mine(id));
+  const off={};
+  for(const d of lv)for(const [id,why] of Object.entries(d.m||{}))off[d.date+'|'+id]=['Informed',why];
+  for(const d of docs)for(const [id,m] of Object.entries(d.marks||{})){const k=d.date+'|'+id;if(m==='A')off[k]=['Absent',d.notes?.[id]||''];else if(m==='L')off[k]||=['Informed',d.notes?.[id]||''];else if(m==='P')delete off[k]}
+  const sections={
+    sum:[['Summary',['EPF','Name','Present','Half','Informed','Absent','Cover full','Cover half','Holiday worked'],sel.map(([id,p])=>[id,p.full||p.name,...c[id]])]],
+    day:[['Daily register',['EPF','Name',...ds.map(d=>d.slice(5))],sel.map(([id,p])=>[id,p.name,...ds.map(d=>reg[id]?.[d]?.join(', ')||'')])]],
+    chg:[['Temporary shift changes',['Date','EPF','Name','Changed to'],sort(mv.flatMap(d=>Object.entries(d.m||{}).filter(([id])=>mine(id)).map(([id,v])=>[d.date,id,nm(id),SH[v]])))],
+      ['Permanent shift changes',['Date','EPF','Name','From','To'],sort((cfg.history||[]).filter(x=>x.date>=from&&x.date<=to&&mine(x.id)).map(x=>[x.date,x.id,nm(x.id),GL(x.from),GL(x.to)]))]],
+    leave:[['Leave and absence',['Date','EPF','Name','Type','Reason'],sort(Object.entries(off).map(([k,v])=>{const [dt,id]=k.split('|');return[dt,id,nm(id),...v]}).filter(x=>mine(x[1])))]]};
+  const part=sections[V.rp||'sum'];
+  const nodes=part.flatMap(([t,h,x])=>[el('h2',{textContent:`${t} (${x.length})`}),table(h,x)]);
+  $('view').replaceChildren(sub('rp',[['sum','Summary'],['day','Daily'],['chg','Changes'],['leave','Leave']]),
+    row(dateBox(from,v=>{V.from=v;render()},'From'),dateBox(to,v=>{V.to=v;render()},'To')),finder(who),row(who),...nodes,pdfBtn(),
+    row(btn('Download',()=>exportRows(`${V.rp||'sum'}_${from}_${to}`,part.flatMap(([t,h,x])=>[[t],h,...x,[]])))),
+    row(btn('Download all for HR',()=>exportRows('hr_'+from+'_'+to,Object.values(sections).flat().flatMap(([t,h,x])=>[[t],h,...x,[]])))));
+  printOut(`Attendance report ${from} to ${to}`,...nodes.map(x=>x.cloneNode(true)));
 },
-async Staff(){
+async Staff(n){
+  const moves=await range('moves',date,add(date,60));if(n!==seq)return;
   const all=staff(),people=Object.entries(all).sort(byName).map(([id,p])=>[id,`${p.name} (${id}, ${GL(p.g)})`]);
-  const who=pick(people,null,'Person'),to=pick([...Object.entries(SH),['X','Back to normal']],'G','Temporary shift');
+  const who=pick([NONE,...people],'','Person'),to=pick([...Object.entries(SH),['X','Back to normal']],'G','Temporary shift');
   let a=date,b=date;
-  const who2=pick(people,null,'Person'),grp=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
+  const who2=pick([NONE,...people],'','Person'),grp=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
   const no=el('input',{placeholder:'EPF No (Emp No)',ariaLabel:'EPF number',inputMode:'numeric'}),full=el('input',{placeholder:'Full name',ariaLabel:'Full name'}),nm=el('input',{placeholder:'Calling name',ariaLabel:'Calling name'}),ph=el('input',{type:'tel',placeholder:'Phone number',ariaLabel:'Phone'}),wa=el('input',{type:'tel',placeholder:'WhatsApp number',ariaLabel:'WhatsApp'}),links=el('p');
   const cat=pick(['','Operator','Helper','Forklift Operator','Strapping Member'].map(c=>[c,c||'Work category']),'','Work category'),g3=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
   const edit=pick([['','New person'],...people],'','Person to edit');
@@ -251,24 +294,38 @@ async Staff(){
     const n=(p?.wa||'').replace(/\D/g,'').replace(/^0/,'94');links.replaceChildren(p?.ph?el('a',{href:'tel:'+p.ph,textContent:'📞 Call '}):'',n?el('a',{href:'https://wa.me/'+n,target:'_blank',rel:'noopener',textContent:' WhatsApp'}):'')};
   const hd=el('input',{type:'date',ariaLabel:'Holiday date'}),hn=el('input',{placeholder:'Holiday name',ariaLabel:'Holiday name'});
   const holSave=(d,name)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.holidays={...(c.holidays||HOL)};if(name)c.holidays[d]=name;else delete c.holidays[d];await write('settings/roster',c);cfg={people:{},...c};await render()});
-  const run=async fn=>{say('Saving…');try{await fn();drafts={};say('Saved')}catch(e){say('Not saved. Check your access and connection.')}};
-  const keep=async(id,p)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
-  $('view').replaceChildren(
+  const run=async(fn,done='✔ Saved')=>{say('Saving…');try{await fn();drafts={};say(done)}catch(e){say('Not saved. Check your access and connection.')}};
+  const keep=async(id,p)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;const old=staff()[id];if(old&&old.g!==p.g)c.history=[...(c.history||[]),{date:iso(new Date()),id,from:old.g,to:p.g}];c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
+  const change=[
     el('h2',{textContent:'Change shift temporarily'}),finder(who),row(who),row(to),row(dateBox(a,v=>a=v,'From'),dateBox(b,v=>b=v,'To')),
     row(btn('Change shift',()=>{
       if(b<a||b>add(a,30))return say('Choose an end date within 31 days of the start.');
-      run(async()=>{for(let d=a;d<=b;d=add(d,1)){const x=await read('moves/'+d,true)||{date:d,m:{}};if(to.value==='X')delete x.m[who.value];else x.m[who.value]=to.value;await write('moves/'+d,x)}});
+      if(!who.value)return say('Choose a person.');
+      run(async()=>{for(let d=a;d<=b;d=add(d,1)){const x=await read('moves/'+d,true)||{date:d,m:{}};if(to.value==='X')delete x.m[who.value];else x.m[who.value]=to.value;await write('moves/'+d,x)}await render()},`✔ Saved: ${all[who.value].name} → ${to.value==='X'?'normal shift':SH[to.value]}, ${a}${b>a?' to '+b:''}`);
     })),
-    el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(btn('Move person',()=>run(()=>keep(who2.value,{...all[who2.value],g:grp.value})))),
+    el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(btn('Move person',()=>who2.value?run(()=>keep(who2.value,{...all[who2.value],g:grp.value}),`✔ Saved: ${all[who2.value].name} moved to ${GL(grp.value)}`):say('Choose a person.'))),
+    el('h2',{textContent:'Saved temporary changes'}),
+    el('ul',{},...moves.sort((x,y)=>x.date.localeCompare(y.date)).flatMap(x=>Object.entries(x.m||{}).map(([id,v])=>el('li',{},el('span',{textContent:`${all[id]?.name||id} → ${SH[v]}`},el('small',{textContent:`${x.date} ${dayName(x.date)}`})),
+      btn('✕',()=>run(async()=>{const y=await read('moves/'+x.date,true);delete y.m[id];await write('moves/'+x.date,y);await render()},'✔ Change removed'),{ariaLabel:'Remove change'}))))),
+  ],emp=[
     el('h2',{textContent:'Employee details'}),finder(edit),row(edit),row(no),row(full),row(nm),row(ph,wa),links,row(cat),row(g3),row(btn('Save employee',()=>{
       const id=no.value.trim(),name=nm.value.trim();
       if(!/^\d+$/.test(id)||!name||!cat.value)return say('Enter the EPF number, calling name and work category.');
       if(!edit.value&&all[id])return say('That number already exists. Choose the person from the list to edit.');
-      run(()=>keep(id,{name,full:full.value.trim(),cat:cat.value,g:g3.value,ph:ph.value.trim(),wa:wa.value.trim()}));
+      run(()=>keep(id,{name,full:full.value.trim(),cat:cat.value,g:g3.value,ph:ph.value.trim(),wa:wa.value.trim()}),`✔ Saved: ${name} (${id})`);
     },{ariaPressed:true})),
+    ...(url?[row(btn('Send employee list to Google Sheet',()=>run(async()=>{const c=await read('settings/roster',true)||{anchor:cfg.anchor};await write('settings/roster',c)})))]:[]),
+  ],holiday=[
     el('h2',{textContent:'Mercantile holidays'}),row(hd,hn),row(btn('Add holiday',()=>hd.value&&holSave(hd.value,hn.value.trim()||'Holiday'))),
     el('ul',{},...Object.entries(hols()).sort().map(([d,t])=>el('li',{},el('span',{textContent:d+' '+t}),btn('✕',()=>holSave(d,''),{ariaLabel:'Remove '+t})))),
-    el('h2',{textContent:'Roster start'}),el('p',{textContent:'Date of the “6” column on the printed roster'}),row(dateBox(cfg.anchor,v=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor=v;await write('settings/roster',c);cfg={people:{},...c}}),'Roster start')));
+    el('h2',{textContent:'Roster start'}),el('p',{textContent:'Date of the “6” column on the printed roster'}),row(dateBox(cfg.anchor,v=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor=v;await write('settings/roster',c);cfg={people:{},...c}}),'Roster start'))];
+  const active=Object.entries(all).filter(([,p])=>p.g!=='Removed').sort(byName);
+  const master=table(['Name','EPF','Category','Shift'],active.map(([id,p])=>[p.name,id,p.cat||'-',GL(p.g)]));
+  const trs=[...master.querySelectorAll('tr')].slice(1);
+  trs.forEach((tr,i)=>{tr.className='tap';tr.onclick=()=>{edit.value=active[i][0];edit.onchange();edit.scrollIntoView({behavior:'smooth'})}});
+  const look=el('input',{type:'search',className:'find',placeholder:'Search the employee list',ariaLabel:'Search employee list',oninput:e=>{const t=e.target.value.trim().toLowerCase();trs.forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(t))}});
+  emp.unshift(el('h2',{textContent:`Employee list (${active.length})`}),el('p',{textContent:'Tap a name to edit the details below.'}),look,master);
+  $('view').replaceChildren(sub('sp',[['change','Shift change'],['emp','Employees'],['holiday','Holidays']]),...({change,emp,holiday}[V.sp||'change']));
   printOut('Staff',table(['EPF No','Full name','Calling name','Category','Group'],Object.entries(all).sort(byName).map(([id,p])=>[id,p.full||'',p.name,p.cat||'',GL(p.g)])));
 }};
 async function render(){
@@ -280,12 +337,15 @@ async function render(){
     const c=await read('settings/roster');if(c)cfg={anchor:cfg.anchor,people:{},...c};
     await V[view](n);
     if(url&&Date.now()-pulled>30000)refresh();
-    if(n===seq)say(db?'':url?'Online':'Data stays on this device only');
+    if(n===seq)if($('status').textContent==='Loading…')say('');
   }catch(e){if(n===seq){say(e.message==='wrong password'?'Wrong password. ':'Couldn’t load. ');$('status').append(btn('Try again',render))}}
 }
 $('home').hidden=!!window.claude;
-async function refresh(){pulled=Date.now();try{if(await pull()&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}catch(e){say('Offline. Showing the last loaded data.')}}
-document.addEventListener('visibilitychange',()=>{if(url&&!document.hidden)refresh()});
+async function refresh(){pulled=Date.now();try{if(await pull()&&['Attendance','Roster','Report'].includes(view)&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}catch(e){say('Offline. Showing the last loaded data.')}}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  const [d,c]=current();if(d+c!==auto){const follow=date+shift===auto;auto=d+c;if(follow){date=d;shift=c;render()}}
+  if(url)refresh()});
 (async()=>{try{db=window.claude?await claude.use('db'):null}catch(e){}render()})();
 </script>
 </body>
