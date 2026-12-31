@@ -88,6 +88,8 @@ select[hidden]{display:none}.hits{display:flex;flex-wrap:wrap;gap:6px;margin-bot
 #fresh{text-align:right;color:var(--mut);font-size:13px;margin-bottom:6px}#fresh button{padding:3px 8px;font-size:13px}
 details.cover{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:8px;padding:0 10px;margin-bottom:8px}details.cover>summary{border:0;margin:0;text-align:left;padding:12px 0}
 button.warn{background:#ffd54f;border-color:#b86e00;color:#211800;font-weight:700}
+.wa{background:#25d366!important;border-color:#25d366!important;color:#06250f!important;font-weight:700}
+.row.subs{flex-wrap:wrap}.row.subs>*{flex:1 0 30%}.picks{max-height:260px;overflow:auto;color:var(--ink)}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
@@ -249,7 +251,7 @@ async Attendance(n){
           catch(e){say('Not saved. Check your access and connection, then try again.')}
         },{ariaPressed:true})));
     if(saved?.log)$('view').append(el('details',{},el('summary',{textContent:`Change log (${saved.log.length})`}),...saved.log.slice().reverse().map(x=>el('p',{textContent:`${x.at}, ${x.by}: ${x.what}`}))));
-    $('view').append(row(btn('Copy for WhatsApp',async()=>{
+    $('view').append(row(btn('💬 Copy for WhatsApp',async()=>{
       const parts=(shift==='D'||shift==='G'?['D','G']:[shift]).map(c=>{
         const sv=c===shift?saved:other,dr=c===shift?d:drafts[date+'_'+c],marks={...(dr?.dirty?dr.marks:sv?.marks)},ids=members(c);
         for(const [id] of ids)if(lv?.m?.[id]!==undefined)marks[id]||='L';
@@ -257,15 +259,15 @@ async Attendance(n){
         return{c,ids,marks,notes,by:sv?.by,done:sv&&!dr?.dirty}});
       const ids=parts.flatMap(p=>p.ids),marks=Object.assign({},...parts.map(p=>p.marks)),total={P:0,H:0,A:0,L:0};
       ids.forEach(([id])=>{if(marks[id])total[marks[id]]++});
-      const text=[`${date} ${dayName(date)} - ${shift==='N'?'Night':'Day + General'}`];
-      const block=(title,codes)=>{const x=parts.flatMap(p=>p.ids.filter(([id])=>codes.includes(p.marks[id]||'-')).map(([,v])=>v.name));if(x.length)text.push('',`*${title}*`,...x.map((v,i)=>`${i+1}. ${v}`))};
-      block('Absent','AL');
-      block('Half day','H');
-      if(text.length===1)text.push('','No absent or half day');
+      const text=[`${date} ${dayName(date)} - ${shift==='N'?'Night':shift==='D'||shift==='G'?'Day + General':SH[shift]}`,'',`Total: ${ids.length}`,`Present: ${total.P}`,`Half day: ${total.H}`,`Absent: ${total.A+total.L}`];
+      const block=(title,codes)=>{const x=parts.flatMap(p=>p.ids.filter(([id])=>p.marks[id]&&codes.includes(p.marks[id])).map(([,v])=>v.name));text.push('',`*${title}*`,...x.map((v,i)=>`${i+1}. ${v}`))};
+      block('Absent Names','AL');
+      block('Half day Names','H');
+      const by=[...new Set(parts.map(p=>p.by).filter(Boolean))];if(by.length)text.push('','By: '+by.join(', '));
       const msg=text.join('\n');
       try{await navigator.clipboard.writeText(msg);say(parts.some(p=>p.ids.length&&!p.done)?'Copied. This attendance is not saved yet.':'Copied. Paste it into WhatsApp.')}
       catch(e){const a=el('textarea',{value:msg,readOnly:true,rows:12,ariaLabel:'Message'});a.style.width='100%';$('view').append(a);a.select();say('Select the text and copy it.')}
-    })));
+    },{className:'wa'})));
     filter();
     printOut(`Attendance ${date} ${dayName(date)}, ${SH[shift]} (${state}${saved?.by?', saved by '+saved.by:''}). ${count(SH[shift].split(' ')[0],list,d.marks)}. ${totals()}`,table(['EPF No','Name','Category','Status','Note','Signature'],list.map(([id,p])=>[id,p.full||p.name,p.cat||'',ST[d.marks[id]]||'',[isCover(id)?'Duty cover'+(isCover(id)==='half'?' (half)':''):'',d.notes[id]].filter(Boolean).join(': '),''])));
   };
@@ -286,33 +288,42 @@ async Dashboard(n){
   if(n!==seq)return;
   const card=(t,v,x='')=>el('div',{className:'card'},el('small',{textContent:t}),el('b',{textContent:v}),el('small',{textContent:x}));
   const shifts=table(['Shift','Required','Members','Empty','On leave today'],mains().map(l=>{const ids=Object.entries(all).filter(([,p])=>p.g===l.id&&!isExec(p)).map(([id])=>id),need=l.need??10;return[l.name,need,ids.length,Math.max(0,need-ids.length),ids.filter(id=>off.has(id)).length]}));
-  $('view').replaceChildren(el('h2',{textContent:'Today'}),el('div',{className:'cards'},card('Present',count('P')+count('H')),card('Absent',count('A')+count('L')),card('Informed leave today',off.size)),
+  $('view').replaceChildren(el('h2',{textContent:'Today'}),el('div',{className:'cards'},card('Present',count('P')),card('Half day',count('H')),card('Absent',count('A')+count('L'),'including informed'),card('Informed leave today',off.size)),
     el('h2',{textContent:`Not saved, last 7 days (${missed.length})`}),el('div',{className:'hits'},...(missed.length?missed.map(([day,c])=>btn(`${day.slice(5)} ${c==='G'?'General':SH[c]}`,()=>{date=day;shift=c;view='Attendance';render()})):['All sheets are saved.'])),
     el('h2',{textContent:'Shift vacancies'}),shifts,
     el('h2',{textContent:'Performance'}),row(dateBox(from,v=>{V.df=v;render()},'From'),dateBox(to,v=>{V.dt=v;render()},'To')),
     el('div',{className:'cards'},card('Best shift',ranked[0]?.[0]||'No data',ranked[0]?ranked[0][1]+'% attendance':''),card('Most leave',top[0]?.name||'No data',top[0]?`${top[0].A+top[0].L} days`:'')),
-    table(['Shift','Attendance %'],ranked),el('h2',{textContent:'Most leave and absence'}),table(['Name','Informed','Absent','Half'],top.map(w=>[w.name,w.L,w.A,w.H])),
+    table(['Shift','Attendance %'],ranked),el('h2',{textContent:'Most leave and absence'}),table(['Name','Absent (all)','Informed','Half'],top.map(w=>[w.name,w.A+w.L,w.L,w.H])),
+    el('h2',{textContent:'Half days'}),table(['Name','Half days'],Object.values(who).filter(w=>w.H).sort((a,b)=>b.H-a.H).map(w=>[w.name,w.H])),
     el('h2',{textContent:'Full attendance'}),el('p',{textContent:full.join(', ')||'No data'}));
 },
 async Roster(n){
   const from=V.rf||=date,to=V.rt||=add(from,13),mv=await range('moves',from,to);if(n!==seq)return;
   const all=staff(),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x])),team=V.rv!=='emp';
   const people=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName);
-  const who=pick([['','All employees'],...people.map(([id,p])=>[id,`${p.name} (${id})`])],V.rw||'','Employee');who.onchange=()=>{V.rw=who.value;render()};
+  const chosen=V.sel||=new Set();
   const show=(c,d)=>c==='O'?'OFF':c==='G'&&dow(d)===6?'H':c;
   const k=team?1:2,person=([id,p])=>[p.name,...(team?[]:[id]),...ds.map(d=>show(m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
   const gap=['',...ds.map(()=>'')],temps=lines().filter(l=>!l.main&&l.start<=to&&(!l.to||l.to>=from)),busy=new Set(temps.flatMap(l=>l.members));
-  const body=team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
+  const makeBody=()=>team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
       ...temps.map(l=>[lineName(l),...ds.map(d=>d<l.start||(l.to&&d>l.to)?'':show(rot(l,d),d))]),gap,
       ...people.filter(([id,p])=>p.g==='General'&&!busy.has(id)).map(person)]
-    :people.filter(([id])=>!V.rw||id===V.rw).map(person);
+    :people.filter(([id])=>!chosen.size||chosen.has(id)).map(person);
   const head=[...(team?['Shift']:['Name','EPF No']),...ds.map(d=>dayName(d).slice(0,3)+' '+d.slice(8)+'/'+d.slice(5,7)+(hols()[d]?'*':''))];
-  const t=table(head,body);t.classList.add('roster');
-  t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((c,i)=>{if(i<k)return;const d=ds[i-k];if(hols()[d])c.classList.add('hol');if(dow(d)===6)c.classList.add('sat');if(dow(d)===0&&!hols()[d])c.classList.add('sun');const x=c.textContent;if(c.tagName==='TD'&&x)c.classList.add(x.includes('↔')?'cT':'c'+x[0])}));
+  const holder=el('div'),count=el('summary');let body;
+  const draw=()=>{
+    body=makeBody();const t=table(head,body);t.classList.add('roster');
+    t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((c,i)=>{if(i<k)return;const d=ds[i-k];if(hols()[d])c.classList.add('hol');if(dow(d)===6)c.classList.add('sat');if(dow(d)===0&&!hols()[d])c.classList.add('sun');const x=c.textContent;if(c.tagName==='TD'&&x)c.classList.add(x.includes('↔')?'cT':'c'+x[0])}));
+    count.textContent=chosen.size?`Select employees (${chosen.size} selected)`:'Select employees (all shown)';
+    holder.replaceChildren(t);printOut(`Sorting roster ${from} to ${to}`,t.cloneNode(true));
+  };
+  const boxes=people.map(([id,p])=>{const c=el('input',{type:'checkbox',checked:chosen.has(id),onchange:()=>{c.checked?chosen.add(id):chosen.delete(id);draw()}});return el('li',{},el('label',{},c,` ${p.name} (${id})`))});
+  const look=el('input',{type:'search',className:'find',placeholder:'🔍 Type a name or EPF',ariaLabel:'Search employees',oninput:e=>{const q=e.target.value.trim();boxes.forEach(li=>li.hidden=!matches(li.textContent,q))}});
+  const choose=el('details',{open:!!V.so,ontoggle:e=>V.so=e.target.open},count,look,el('ul',{className:'picks'},...boxes),row(btn('Clear selection',()=>{chosen.clear();boxes.forEach(li=>li.querySelector('input').checked=false);draw()})));
   $('view').replaceChildren(sub('rv',[['team','Shift wise'],['emp','Employee wise']]),
-    row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),...(team?[]:[finder(who),row(who)]),t,
+    row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),...(team?[]:[choose]),holder,
     ...(team?[row(btn('Add / edit shifts',()=>{view='Staff';V.sp='shifts';render()}))]:[]),pdfBtn(),row(btn('Download Excel (colour)',()=>excel('roster_'+from+'_'+to,[head,...body],ds,k))));
-  printOut(`Sorting roster ${from} to ${to}`,t.cloneNode(true));
+  draw();
 },
 async Leave(n){
   const all=staff(),list=await range('leaves',date,add(date,60));if(n!==seq)return;
@@ -344,19 +355,23 @@ async Report(n){
   for(const d of lv)for(const [id,why] of Object.entries(d.m||{}))off[d.date+'|'+id]=['Informed',why];
   for(const d of docs)for(const [id,m] of Object.entries(d.marks||{})){const k=d.date+'|'+id;if(m==='A')off[k]=['Absent',d.notes?.[id]||''];else if(m==='L')off[k]||=['Informed',d.notes?.[id]||''];else if(m==='P')delete off[k]}
   const sections={
-    sum:[['Summary',['EPF','Name','Present','Half','Informed','Absent','Cover full','Cover half','Holiday worked'],sel.map(([id,p])=>[id,p.full||p.name,...c[id]])]],
+    sum:[['Summary',['EPF','Name','Present','Half','Absent (all)','Informed','Cover full','Cover half','Holiday worked'],sel.map(([id,p])=>{const [pr,hf,inf,ab,...rest]=c[id];return[id,p.full||p.name,pr,hf,ab+inf,inf,...rest]})]],
     day:[['Daily register',['EPF','Name',...ds.map(d=>d.slice(5))],sel.map(([id,p])=>[id,p.name,...ds.map(d=>reg[id]?.[d]?.join(', ')||'')])]],
     chg:[['Temporary shift changes',['Date','EPF','Name','Changed to'],sort(mv.flatMap(d=>Object.entries(d.m||{}).filter(([id])=>mine(id)).map(([id,v])=>[d.date,id,nm(id),SH[v]])))],
       ['Permanent shift changes',['Date','EPF','Name','From','To'],sort((cfg.history||[]).filter(x=>x.date>=from&&x.date<=to&&mine(x.id)).map(x=>[x.date,x.id,nm(x.id),GL(x.from),GL(x.to)]))]],
     leave:[['Leave and absence',['Date','EPF','Name','Type','Reason'],sort(Object.entries(off).map(([k,v])=>{const [dt,id]=k.split('|');return[dt,id,nm(id),...v]}).filter(x=>mine(x[1])))]]};
   sections.log=[['Change log',['Date','Shift','Changed at','By','What changed'],docs.flatMap(d=>(d.log||[]).map(x=>[d.date,d.team||SH[d.shift],x.at,x.by,x.what])).sort((a,b)=>b[2].localeCompare(a[2]))]];
-  const part=sections[V.rp||'sum'];
+  const on=V.on||=date,one=await range('attendance',on,on);if(n!==seq)return;
+  const byDate=['D','N','G'].filter(k=>!V.os||k===V.os).map(k=>{const doc=one.find(d=>d.shift===k);return[`${SH[k]} ${on}${doc?.by?', by '+doc.by:doc?'':' (not saved)'}`,['EPF','Name','Status','Note'],Object.entries(doc?.marks||{}).filter(([id])=>mine(id)).map(([id,m])=>[id,doc.names?.[id]||nm(id),ST[m],doc.notes?.[id]||''])]});
+  const os=pick([['','Day, Night and General'],['D','Day only'],['N','Night only'],['G','General only']],V.os||'','Shift');os.onchange=()=>{V.os=os.value;render()};
+  const isDate=V.rp==='date',part=isDate?byDate:sections[V.rp||'sum'];
   const nodes=part.flatMap(([t,h,x])=>[el('h2',{textContent:`${t} (${x.length})`}),table(h,x)]);
-  $('view').replaceChildren(sub('rp',[['sum','Summary'],['day','Daily'],['chg','Changes'],['leave','Leave'],['log','Log']]),
-    row(dateBox(from,v=>{V.from=v;render()},'From'),dateBox(to,v=>{V.to=v;render()},'To')),finder(who),row(who),...nodes,pdfBtn(),
-    row(btn('Download',()=>exportRows(`${V.rp||'sum'}_${from}_${to}`,part.flatMap(([t,h,x])=>[[t],h,...x,[]])))),
+  const subs=sub('rp',[['sum','Summary'],['date','By date'],['day','Daily'],['chg','Changes'],['leave','Leave'],['log','Log']]);subs.classList.add('subs');
+  $('view').replaceChildren(subs,
+    isDate?row(dateBox(on,v=>{V.on=v;render()},'Date'),os):row(dateBox(from,v=>{V.from=v;render()},'From'),dateBox(to,v=>{V.to=v;render()},'To')),finder(who),row(who),...nodes,pdfBtn(),
+    row(btn('Download',()=>exportRows(isDate?`attendance_${on}_${V.os||'all'}`:`${V.rp||'sum'}_${from}_${to}`,part.flatMap(([t,h,x])=>[[t],h,...x,[]])))),
     row(btn('Download all for HR',()=>exportRows('hr_'+from+'_'+to,Object.values(sections).flat().flatMap(([t,h,x])=>[[t],h,...x,[]])))));
-  printOut(`Attendance report ${from} to ${to}`,...nodes.map(x=>x.cloneNode(true)));
+  printOut(isDate?`Attendance ${on}`:`Attendance report ${from} to ${to}`,...nodes.map(x=>x.cloneNode(true)));
 },
 async Staff(n){
   const moves=await range('moves',date,add(date,60));if(n!==seq)return;
