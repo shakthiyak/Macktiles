@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="en">
 <head>
+  
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-8R6D5TEJXM"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-8R6D5TEJXM');
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Macktiles</title>
@@ -43,7 +54,9 @@ a:focus-visible{outline:3px solid var(--ink)}
 </header>
 <main>
 <section aria-live="polite">
-  <h2>Pending</h2>
+  <h2>Attendance</h2>
+  <div id="att"><h3>Attendance</h3><p>Loading…</p></div>
+  <h2 style="margin-top:20px">Pending</h2>
   <div id="rep"><h3>Sorting report</h3><p>Loading…</p></div>
   <div id="fork"><h3>Forklifts</h3><p>Loading…</p></div>
 </section>
@@ -60,6 +73,7 @@ a:focus-visible{outline:3px solid var(--ink)}
 <script>
 document.getElementById('date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const SHEET='https://script.google.com/macros/s/AKfycbwDkpidaTD8BmwzKslGjtjqB-MjKvmkFDoTDe4H2IZ2Rfi3G24nL74HfDWwv0dXAuG-/exec',FORK='https://script.google.com/macros/s/AKfycbwJbFAOX3bVrSOzVnyFHL9j81_z3emUiduxtnr96i-lEHq8fzPFvuLwVAYp2AEZFIsZQQ/exec';
+const ATT='https://script.google.com/macros/s/AKfycbwrTqZrvejfTxz2Rg8XAr3yib8MJAuvdvrov5-Plvg8Q1ImiH7OnqDEonXGqfuTj2Qg/exec';
 const day=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('en-CA')};
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function show(id,title,lines,none){
@@ -67,6 +81,21 @@ function show(id,title,lines,none){
   document.getElementById(id).replaceChildren(el('h3',title),lines.length?u:el('p',none));
 }
 async function get(url){const r=await fetch(url);if(!r.ok)throw 0;return r.json()}
+const nowShift=()=>{const n=new Date(),h=n.getHours();if(h<6)n.setDate(n.getDate()-1);return[n.toLocaleDateString('en-CA'),h>=6&&h<18?'D':'N']};
+async function attendance(){
+  const [d,sh]=nowShift(),title=(sh==='D'?'Day shift':'Night shift')+', '+new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  try{
+    const r=await fetch(ATT,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'attendance/'+d+'_'+sh})});
+    if(!r.ok)throw 0;const o=await r.json();if(!o||o.error)throw 0;const a=o.data;
+    if(!a||!a.marks){show('att',title,[],'Not marked yet');return}
+    const ids=Object.keys(a.marks),c={P:0,H:0,A:0,L:0};ids.forEach(id=>{if(c[a.marks[id]]!==undefined)c[a.marks[id]]++});
+    const out=['Present '+c.P+(c.H?' · Half day '+c.H:'')+' · Absent '+(c.A+c.L)+(c.L?' (informed '+c.L+')':'')+' · Total '+ids.length];
+    const ab=ids.filter(id=>a.marks[id]==='A'||a.marks[id]==='L').map(id=>((a.names&&a.names[id])||id)+(a.marks[id]==='L'?' (informed)':''));
+    if(ab.length)out.push('Absent: '+ab.join(', '));
+    if(a.by)out.push('Marked by '+a.by);
+    show('att',title,out,'');
+  }catch(e){show('att',title,[],'Could not load. Open the attendance page to check.')}
+}
 async function report(){
   try{
     const all=await get(SHEET);if(!Array.isArray(all))throw 0;
@@ -96,7 +125,7 @@ async function forks(){
     show('fork','Forklifts',out,'Nothing pending');
   }catch(e){show('fork','Forklifts',[],'Could not load. Open the forklift page to check.')}
 }
-const refresh=()=>{report();forks()};
+const refresh=()=>{attendance();report();forks()};
 refresh();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script>
