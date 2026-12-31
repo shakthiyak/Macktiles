@@ -79,7 +79,13 @@ td.cD{color:#b86e00}td.cN{color:#2f45c4}td.cO{color:#c0262d}td.cG{color:#1d7a46}
 .roster .sat{background:color-mix(in srgb,#888 14%,var(--card))!important}.roster .sun{background:color-mix(in srgb,#f08a50 24%,var(--card))!important}
 .roster td.cD{color:#0f9d4a!important}.roster td.cN{color:#1273c4!important}.roster td.cO{color:#c0262d!important}.roster td.cG,.roster td.cH{color:var(--ink)!important}
 @media print{.roster .sat{background:#eee!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.roster .sun{background:#fbe0d0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.roster tr>:first-child{position:static}}
+.tabs{flex-wrap:wrap}.tabs button{flex:1 0 30%}
+.cover{border:2px dashed #7b3fe4;border-radius:10px;padding:10px;margin-bottom:10px}.cover h2{color:#7b3fe4;margin-bottom:8px}
+.roster .hol{background:#ffe08a!important;color:#3a2a00}.roster td.hol{color:#3a2a00}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.card b{display:block;font-size:24px}
+@media print{.roster .hol{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
 <body>
 <main>
@@ -132,8 +138,9 @@ async function range(coll,from,to){
   return Object.keys(localStorage).filter(k=>k.startsWith('v2/'+coll+'/')).map(k=>JSON.parse(localStorage.getItem(k))).filter(d=>d.date>=from&&d.date<=to);
 }
 const isExec=p=>/Executive/.test(p.cat||'');
-const wish=p=>{const n=(p.wa||p.ph||'').replace(/\D/g,'').replace(/^0/,'94');return el('a',{href:'https://wa.me/'+n+'?text='+encodeURIComponent(`Happy Birthday ${p.name}! 🎂 Wishing you a wonderful year ahead.\n- Macktiles Sorting Department`),target:'_blank',rel:'noopener',textContent:'Send wish'})};
+const wish=p=>{const n=(p.wa||p.ph||'').replace(/\D/g,'').replace(/^0/,'94').replace(/^(\d{9})$/,'94$1');return el('a',{href:'https://wa.me/'+n+'?text='+encodeURIComponent(`Happy Birthday ${p.name}! 🎂 Wishing you a wonderful year ahead.\n- Macktiles Sorting Department`),target:'_blank',rel:'noopener',textContent:'Send wish'})};
 const birthdays=()=>Object.values(staff()).filter(p=>p.g!=='Removed'&&p.dob?.slice(5)===iso(new Date()).slice(5));
+const tel=v=>String(v||'').replace(/^(\d{9})$/,'0$1');
 function staff(){
   const all={};
   for(const [id,p] of Object.entries(cfg.people||{}))all[id]={...all[id],...p,full:p.full||all[id]?.full||'',cat:p.cat||all[id]?.cat||''};
@@ -148,6 +155,15 @@ const normal=(p,d,id)=>{const l=tempOf(id,d)||mains().find(x=>x.id===p.g);return
 const grid=(head,rows)=>{const t=table(head,rows);t.querySelectorAll('td').forEach(c=>{if(/^[DNOG]/.test(c.textContent)&&c.cellIndex>0&&c.textContent.length<9)c.className=c.textContent.includes('↔')?'cT':'c'+c.textContent[0]});return t};
 const days=(a,b)=>{const out=[];for(let d=a;d<=b&&out.length<62;d=add(d,1))out.push(d);return out};
 const pdfBtn=()=>window.claude?el('p',{textContent:'For PDF use Export → PDF at the top.'}):row(btn('View / save PDF',()=>window.print()));
+function excel(name,rows,ds,k){
+  if(window.claude||!window.XLSX)return exportRows(name,rows);
+  const ws=XLSX.utils.aoa_to_sheet(rows),line={style:'thin',color:{rgb:'BBBBBB'}},ink={D:'0F9D4A',N:'1273C4',O:'C0262D'};
+  rows.forEach((row,y)=>row.forEach((v,x)=>{const c=ws[XLSX.utils.encode_cell({r:y,c:x})],d=x>=k?ds[x-k]:'';
+    c.s={border:{top:line,bottom:line,left:line,right:line},alignment:{horizontal:x<k?'left':'center'},font:{bold:y===0||x>=k,color:{rgb:(y&&d&&ink[String(v)[0]])||'111111'}}};
+    const fill=d&&(hols()[d]?'FFE08A':dow(d)===0?'FBE0D0':dow(d)===6?'EEEEEE':'');if(fill)c.s.fill={fgColor:{rgb:fill}}}));
+  ws['!cols']=rows[0].map((_,x)=>({wch:x<k?(x?9:20):10}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Roster');XLSX.writeFile(wb,name+'.xlsx');
+}
 function exportRows(name,rows){
   const clean=v=>String(v).replace(/[\t\r\n]+/g,' ').replace(/^[=+\-@]/,"'$&");
   if(window.claude)return navigator.clipboard.writeText(rows.map(r=>r.map(clean).join('\t')).join('\n')).then(()=>say('Copied'),()=>say('Copy is blocked here.'));
@@ -185,7 +201,7 @@ async Attendance(n){
   const isCover=id=>mv?.c?.[shift]?.[id];
   const cover=async(id,on)=>{say('Saving…');try{const x=await read('moves/'+date,true)||{date,m:{}};x.c||={};x.c[shift]||={};if(on)x.c[shift][id]=on;else{delete x.c[shift][id];delete d.marks[id];delete d.notes[id]}await write('moves/'+date,x);d.dirty=true;find='';await render()}catch(e){say('Not saved. Check your connection.')}};
   const coverBox=()=>{const len=pick([['full','Full day'],['half','Half day']],'full','Cover length'),who=pick(Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&!isExec(p)&&!list.some(x=>x[0]===id)).sort(byName).map(([id,p])=>[id,`${p.name} (${id})`]),null,'Cover person');
-    return el('details',{},el('summary',{textContent:'+ Duty cover'}),finder(who),row(who,len),row(btn('Add to this shift',()=>who.value&&cover(who.value,len.value))))};
+    return el('div',{className:'cover'},el('h2',{textContent:'➕ Duty cover'}),finder(who),row(who,len),row(btn('Add to this shift',()=>who.value&&cover(who.value,len.value))))};
   const filter=()=>{const t=find.trim().toLowerCase();document.querySelectorAll('#view li').forEach(li=>li.hidden=!li.querySelector('span').textContent.toLowerCase().includes(t))};
   const paint=()=>{
     const left=list.filter(([id])=>!d.marks[id]).length;
@@ -199,9 +215,9 @@ async Attendance(n){
       el('div',{className:'tot'},el('div',{textContent:count(shift==='G'?'General':SH[shift],list,d.marks)}),el('div',{textContent:totals()})),
       el('input',{type:'search',className:'find',value:find,placeholder:'Type a name or number',ariaLabel:'Search names',oninput:e=>{find=e.target.value;filter()}}),
       el('small',{textContent:'P present, H half day, AB absent, ✎ note. Informed leave shows as AB automatically.'}),
+      coverBox(),
       el('ul',{},...list.map(([id,p])=>el('li',{className:mv?.m?.[id]?'moved':''},el('span',{textContent:p.name},el('small',{textContent:id+(p.cat?', '+p.cat:'')+(mv?.m?.[id]?', temporary change':'')}),isCover(id)?el('small',{className:'tag',textContent:'Duty cover'+(isCover(id)==='half'?' (half day)':'')}):'',isCover(id)?el('a',{href:'#',textContent:'Remove cover',onclick:e=>{e.preventDefault();cover(id,false)}}):'',lv?.m?.[id]!==undefined?el('small',{className:'tag',textContent:'Informed leave '+lv.m[id]}):''),
         ...[['P','P'],['H','H'],['A','AB']].map(([m,t])=>{const b=btn(t,()=>set(id,m==='A'&&lv?.m?.[id]!==undefined?'L':m),{ariaPressed:d.marks[id]===m||(m==='A'&&d.marks[id]==='L'),ariaLabel:ST[m]+', '+p.name});b.dataset.m=m;return b}),...noteBox(d,id,p,paint)))),
-      coverBox(),
       row(Object.assign(pick([['','Executive (required to save)'],...Object.values(staff()).filter(p=>p.g!=='Removed'&&isExec(p)).map(p=>[p.name,p.name])],saved?.by||local('exec'),'Executive'),{id:'exec',onchange:e=>{try{localStorage.setItem('exec',e.target.value)}catch(x){}}})),
       row(btn('Clear',()=>{d.marks={};d.notes={};for(const [id] of list)if(lv?.m?.[id]!==undefined)d.marks[id]='L';d.dirty=true;paint();say('Cleared. Press Save to keep the change.')}),btn('All present',()=>{list.forEach(([id])=>d.marks[id]||='P');d.dirty=true;paint()}),
         btn('Save',async()=>{
@@ -221,16 +237,13 @@ async Attendance(n){
         return{c,ids,marks,notes,by:sv?.by,done:sv&&!dr?.dirty}});
       const ids=parts.flatMap(p=>p.ids),marks=Object.assign({},...parts.map(p=>p.marks)),total={P:0,H:0,A:0,L:0};
       ids.forEach(([id])=>{if(marks[id])total[marks[id]]++});
-      const text=['*Sorting attendance*',`${date} ${dayName(date)} - ${shift==='D'||shift==='G'?'Day + General':SH[shift]}`,'',`Total: ${ids.length}`,`Present: ${total.P}`,`Half day: ${total.H}`,`Absent: ${total.A+total.L}`];
-      const block=(title,rows)=>{if(rows.length)text.push('',`*${title}*`,...rows.map((x,i)=>`${i+1}. ${x}`))};
-      const who=(m,tag)=>parts.flatMap(p=>p.ids.filter(([id])=>p.marks[id]===m).map(([id,x])=>x.name+(tag||'')+(p.notes[id]?' - '+p.notes[id]:'')));
-      block('Absent',[...who('A'),...who('L',' (informed)')]);
-      block('Half day',who('H'));
-      block('Duty cover',parts.flatMap(p=>p.ids.filter(([id])=>mv?.c?.[p.c]?.[id]&&(p.marks[id]==='P'||p.marks[id]==='H')).map(([id,x])=>x.name+(mv.c[p.c][id]==='half'?' (half)':''))));
-      if(parts.some(p=>p.ids.length&&!p.done))text.push('','(Not saved yet)');
-      const by=[...new Set(parts.map(p=>p.by).filter(Boolean))];if(by.length)text.push('','By: '+by.join(', '));
+      const text=[`${date} ${dayName(date)} - ${shift==='N'?'Night':'Day + General'}`];
+      const block=(title,codes)=>{const x=parts.flatMap(p=>p.ids.filter(([id])=>codes.includes(p.marks[id]||'-')).map(([,v])=>v.name));if(x.length)text.push('',`*${title}*`,...x.map((v,i)=>`${i+1}. ${v}`))};
+      block('Absent','AL');
+      block('Half day','H');
+      if(text.length===1)text.push('','No absent or half day');
       const msg=text.join('\n');
-      try{await navigator.clipboard.writeText(msg);say('Copied. Paste it into WhatsApp.')}
+      try{await navigator.clipboard.writeText(msg);say(parts.some(p=>p.ids.length&&!p.done)?'Copied. This attendance is not saved yet.':'Copied. Paste it into WhatsApp.')}
       catch(e){const a=el('textarea',{value:msg,readOnly:true,rows:12,ariaLabel:'Message'});a.style.width='100%';$('view').append(a);a.select();say('Select the text and copy it.')}
     })));
     filter();
@@ -238,24 +251,43 @@ async Attendance(n){
   };
   paint();
 },
+async Dashboard(n){
+  const today=iso(new Date()),month=today.slice(0,8)+'01',from=V.df||=month,to=V.dt||=today;
+  const docs=await range('attendance',from,to),now=await range('attendance',today,today),lv=await range('leaves',today,today);if(n!==seq)return;
+  const all=staff(),who={},team={},off=new Set(lv.flatMap(d=>Object.keys(d.m||{})));
+  for(const d of docs)for(const [id,m] of Object.entries(d.marks||{})){const p=all[id];if(!p)continue;
+    const w=who[id]||={name:p.name,P:0,H:0,A:0,L:0},t=team[p.g]||={got:0,all:0};w[m]++;t.all++;t.got+=m==='P'?1:m==='H'?.5:0}
+  const pct=t=>t?.all?Math.round(t.got/t.all*100):null,ranked=mains().map(l=>[l.name,pct(team[l.id])]).filter(x=>x[1]!==null).sort((a,b)=>b[1]-a[1]);
+  const top=Object.values(who).filter(w=>w.A+w.L).sort((a,b)=>b.A+b.L-a.A-a.L||b.A-a.A).slice(0,5);
+  const full=Object.values(who).filter(w=>w.P&&!(w.H+w.A+w.L)).map(w=>w.name);
+  const marks=now.flatMap(d=>Object.values(d.marks||{})),count=c=>marks.filter(m=>m===c).length;
+  const card=(t,v,x='')=>el('div',{className:'card'},el('small',{textContent:t}),el('b',{textContent:v}),el('small',{textContent:x}));
+  const shifts=table(['Shift','Required','Members','Empty','On leave today'],mains().map(l=>{const ids=Object.entries(all).filter(([,p])=>p.g===l.id&&!isExec(p)).map(([id])=>id),need=l.need??10;return[l.name,need,ids.length,Math.max(0,need-ids.length),ids.filter(id=>off.has(id)).length]}));
+  $('view').replaceChildren(el('h2',{textContent:'Today'}),el('div',{className:'cards'},card('Present',count('P')+count('H')),card('Absent',count('A')+count('L')),card('Informed leave today',off.size)),
+    el('h2',{textContent:'Shift vacancies'}),shifts,
+    el('h2',{textContent:'Performance'}),row(dateBox(from,v=>{V.df=v;render()},'From'),dateBox(to,v=>{V.dt=v;render()},'To')),
+    el('div',{className:'cards'},card('Best shift',ranked[0]?.[0]||'No data',ranked[0]?ranked[0][1]+'% attendance':''),card('Most leave',top[0]?.name||'No data',top[0]?`${top[0].A+top[0].L} days`:'')),
+    table(['Shift','Attendance %'],ranked),el('h2',{textContent:'Most leave and absence'}),table(['Name','Informed','Absent','Half'],top.map(w=>[w.name,w.L,w.A,w.H])),
+    el('h2',{textContent:'Full attendance'}),el('p',{textContent:full.join(', ')||'No data'}));
+},
 async Roster(n){
   const from=V.rf||=date,to=V.rt||=add(from,13),mv=await range('moves',from,to);if(n!==seq)return;
   const all=staff(),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x])),team=V.rv!=='emp';
   const people=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName);
   const who=pick([['','All employees'],...people.map(([id,p])=>[id,`${p.name} (${id})`])],V.rw||'','Employee');who.onchange=()=>{V.rw=who.value;render()};
   const show=(c,d)=>c==='O'?'OFF':c==='G'&&dow(d)===6?'H':c;
-  const person=([id,p])=>[p.name,...ds.map(d=>show(m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
+  const k=team?1:2,person=([id,p])=>[p.name,...(team?[]:[id]),...ds.map(d=>show(m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
   const gap=['',...ds.map(()=>'')],temps=lines().filter(l=>!l.main&&l.start<=to&&(!l.to||l.to>=from)),busy=new Set(temps.flatMap(l=>l.members));
   const body=team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
       ...temps.map(l=>[lineName(l),...ds.map(d=>d<l.start||(l.to&&d>l.to)?'':show(rot(l,d),d))]),gap,
       ...people.filter(([id,p])=>p.g==='General'&&!busy.has(id)).map(person)]
     :people.filter(([id])=>!V.rw||id===V.rw).map(person);
-  const head=[team?'Shift':'Name',...ds.map(d=>dayName(d).slice(0,3)+' '+d.slice(8)+'/'+d.slice(5,7)+(hols()[d]?'*':''))];
+  const head=[...(team?['Shift']:['Name','EPF No']),...ds.map(d=>dayName(d).slice(0,3)+' '+d.slice(8)+'/'+d.slice(5,7)+(hols()[d]?'*':''))];
   const t=table(head,body);t.classList.add('roster');
-  t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((c,i)=>{if(!i)return;const d=ds[i-1];if(dow(d)===6)c.classList.add('sat');if(dow(d)===0||hols()[d])c.classList.add('sun');const x=c.textContent;if(c.tagName==='TD'&&x)c.classList.add(x.includes('↔')?'cT':'c'+x[0])}));
+  t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((c,i)=>{if(i<k)return;const d=ds[i-k];if(hols()[d])c.classList.add('hol');if(dow(d)===6)c.classList.add('sat');if(dow(d)===0&&!hols()[d])c.classList.add('sun');const x=c.textContent;if(c.tagName==='TD'&&x)c.classList.add(x.includes('↔')?'cT':'c'+x[0])}));
   $('view').replaceChildren(sub('rv',[['team','Shift wise'],['emp','Employee wise']]),
     row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),...(team?[]:[finder(who),row(who)]),t,
-    ...(team?[row(btn('Add / edit shifts',()=>{view='Staff';V.sp='shifts';render()}))]:[]),pdfBtn(),row(btn('Download roster',()=>exportRows('roster_'+from+'_'+to,[head,...body]))));
+    ...(team?[row(btn('Add / edit shifts',()=>{view='Staff';V.sp='shifts';render()}))]:[]),pdfBtn(),row(btn('Download Excel (colour)',()=>excel('roster_'+from+'_'+to,[head,...body],ds,k))));
   printOut(`Sorting roster ${from} to ${to}`,t.cloneNode(true));
 },
 async Leave(n){
@@ -304,9 +336,9 @@ async Report(n){
 async Staff(n){
   const moves=await range('moves',date,add(date,60));if(n!==seq)return;
   const all=staff(),people=Object.entries(all).sort(byName).map(([id,p])=>[id,`${p.name} (${id}, ${GL(p.g)})`]);
-  const who=pick([NONE,...people.filter(([id])=>!isExec(all[id]))],'','Person'),to=pick([...Object.entries(SH).slice(0,4),['X','Back to normal']],'G','Temporary shift');
+  const who=pick([NONE,...people.filter(([id])=>!isExec(all[id]))],'','Person'),to=pick([...Object.entries(SH).slice(0,4),...lines().map(l=>['L:'+l.id,'Join '+lineName(l)]),['X','Back to normal']],'G','Temporary shift');
   let a=date,b=date;
-  const who2=pick([NONE,...people.filter(([id])=>!isExec(all[id]))],'','Person'),grp=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
+  const who2=pick([NONE,...people.filter(([id])=>!isExec(all[id]))],'','Person'),grp=pick([...GROUPS.map(g=>[g,GL(g)]),...lines().filter(l=>!l.main).map(l=>[l.id,'Temporary: '+lineName(l)])],'General','Group');
   const no=el('input',{placeholder:'EPF No (Emp No)',ariaLabel:'EPF number',inputMode:'numeric'}),full=el('input',{placeholder:'Full name',ariaLabel:'Full name'}),nm=el('input',{placeholder:'Calling name',ariaLabel:'Calling name'}),ph=el('input',{type:'tel',placeholder:'Phone number',ariaLabel:'Phone'}),wa=el('input',{type:'tel',placeholder:'WhatsApp number',ariaLabel:'WhatsApp'}),links=el('p'),dob=el('input',{type:'date',ariaLabel:'Birthday'});
   const cat=pick(['','Senior Executive','Executive','Supervisor','Operator','Forklift Operator','M.G.V. Operator','Manufacturing Assistant','Production Worker','Helper','Cleaner','Strapping Member'].map(c=>[c,c||'Work category']),'','Work category'),g3=pick(GROUPS.map(g=>[g,GL(g)]),'General','Group');
   const edit=pick([['','New person'],...people],'','Person to edit');
@@ -315,15 +347,15 @@ async Staff(n){
   const hd=el('input',{type:'date',ariaLabel:'Holiday date'}),hn=el('input',{placeholder:'Holiday name',ariaLabel:'Holiday name'});
   const holSave=(d,name)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.holidays={...(c.holidays||HOL)};if(name)c.holidays[d]=name;else delete c.holidays[d];await write('settings/roster',c);cfg={people:{},...c};await render()});
   const run=async(fn,done='✔ Saved')=>{say('Saving…');try{await fn();drafts={};say(done)}catch(e){say('Not saved. Check your access and connection.')}};
-  const keep=async(id,p)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;const old=staff()[id];if(old&&old.g!==p.g)c.history=[...(c.history||[]),{date:iso(new Date()),id,from:old.g,to:p.g}];c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
+  const keep=async(id,p,moving)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;const old=staff()[id];if(old&&old.g!==p.g)c.history=[...(c.history||[]),{date:iso(new Date()),id,from:old.g,to:p.g}];if(moving)c.lines=(c.lines||DEF).map(l=>l.main?l:{...l,members:l.members.filter(x=>x!==id)}).filter(l=>l.main||l.members.length);c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
   const change=[
     el('h2',{textContent:'Change shift temporarily'}),finder(who),row(who),row(to),row(dateBox(a,v=>a=v,'From'),dateBox(b,v=>b=v,'To')),
     row(btn('Change shift',()=>{
       if(b<a||b>add(a,30))return say('Choose an end date within 31 days of the start.');
       if(!who.value)return say('Choose a person.');
-      run(async()=>{for(let d=a;d<=b;d=add(d,1)){const x=await read('moves/'+d,true)||{date:d,m:{}};if(to.value==='X')delete x.m[who.value];else x.m[who.value]=to.value;await write('moves/'+d,x)}await render()},`✔ Saved: ${all[who.value].name} → ${to.value==='X'?'normal shift':SH[to.value]}, ${a}${b>a?' to '+b:''}`);
+      run(async()=>{for(let d=a;d<=b;d=add(d,1)){const x=await read('moves/'+d,true)||{date:d,m:{}};if(to.value==='X')delete x.m[who.value];else x.m[who.value]=to.value.startsWith('L:')?rot(lines().find(l=>l.id===to.value.slice(2)),d):to.value;await write('moves/'+d,x)}await render()},`✔ Saved: ${all[who.value].name} → ${to.selectedOptions[0].textContent}, ${a}${b>a?' to '+b:''}`);
     })),
-    el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(btn('Move person',()=>who2.value?run(()=>keep(who2.value,{...all[who2.value],g:grp.value}),`✔ Saved: ${all[who2.value].name} moved to ${GL(grp.value)}`):say('Choose a person.'))),
+    el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(btn('Move person',()=>lines().some(l=>!l.main&&l.id===grp.value)?(who2.value?saveLines(list=>list.map(l=>l.id===grp.value?{...l,members:[...new Set([...l.members,who2.value])]}:l),'✔ Added to the shift'):say('Choose a person.')):who2.value?run(()=>keep(who2.value,{...all[who2.value],g:grp.value},true),`✔ Saved: ${all[who2.value].name} moved to ${GL(grp.value)}`):say('Choose a person.'))),
     el('h2',{textContent:'Saved temporary changes'}),
     el('ul',{},...moves.sort((x,y)=>x.date.localeCompare(y.date)).flatMap(x=>Object.entries(x.m||{}).map(([id,v])=>el('li',{},el('span',{textContent:`${all[id]?.name||id} → ${SH[v]}`},el('small',{textContent:`${x.date} ${dayName(x.date)}`})),
       btn('✕',()=>run(async()=>{const y=await read('moves/'+x.date,true);delete y.m[id];await write('moves/'+x.date,y);await render()},'✔ Change removed'),{ariaLabel:'Remove change'}))))),
@@ -344,23 +376,23 @@ async Staff(n){
   const first=pick([['0','Day, 1st day'],['1','Day, 2nd day'],['2','Night, 1st day'],['3','Night, 2nd day'],['4','Off, 1st day'],['5','Off, 2nd day'],['G','General (Sunday off)']],'0','Shift on the start date');
   const boxes=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName).map(([id,p])=>{const c=el('input',{type:'checkbox',value:id,onchange:()=>c.checked?chosen.add(id):chosen.delete(id)});return el('li',{},el('label',{},c,` ${p.name} (${id})`))});
   const find2=el('input',{type:'search',className:'find',placeholder:'Type a name',ariaLabel:'Search members',oninput:e=>{const t=e.target.value.trim().toLowerCase();boxes.forEach(li=>li.hidden=!li.textContent.toLowerCase().includes(t))}});
-  const title=el('h2',{textContent:'Add a new shift'});
+  const title=el('h2',{textContent:'Add a new shift'}),need=el('input',{type:'number',min:0,placeholder:'Required people (main shift)',ariaLabel:'Required people'});
   const saveLines=(change,msg)=>run(async()=>{const c=await read('settings/roster',true)||{};const people={...c.people};c.lines=change(c.lines||DEF,people);c.people=people;await write('settings/roster',c);cfg={people:{},...c};await render()},msg);
-  const load=l=>{editing=l;title.textContent='Edit: '+lineName(l);pn.value=l.name;start.value=l.start;end.value=l.to||'';end.disabled=!!l.main;first.value=String(l.first);chosen.clear();
+  const load=l=>{editing=l;title.textContent='Edit: '+lineName(l);pn.value=l.name;need.value=l.main?l.need??10:'';start.value=l.start;end.value=l.to||'';end.disabled=!!l.main;first.value=String(l.first);chosen.clear();
     boxes.forEach(li=>{const c=li.querySelector('input');c.checked=l.main?all[c.value].g===l.id:l.members.includes(c.value);if(c.checked)chosen.add(c.value)});title.scrollIntoView({behavior:'smooth'})};
   const save=()=>{const main=!!editing?.main,name=pn.value.trim();
     if(!start.value||(end.value&&end.value<start.value))return say('Check the dates.');
     if(main?!name:!chosen.size)return say(main?'Enter the shift name.':'Tick at least one person.');
-    const l={id:editing?.id||'r'+Date.now(),name,start:start.value,first:first.value,...(main?{main:1}:{members:[...chosen],to:end.value})};
+    const l={id:editing?.id||'r'+Date.now(),name,start:start.value,first:first.value,...(main?{main:1,need:+need.value||0}:{members:[...chosen],to:end.value})};
     saveLines((list,people)=>{if(main)for(const [id,p] of Object.entries(all)){if(chosen.has(id)&&p.g!==l.id)people[id]={...p,g:l.id};else if(!chosen.has(id)&&p.g===l.id)people[id]={...p,g:'General'}}
       return list.some(x=>x.id===l.id)?list.map(x=>x.id===l.id?l:x):[...list,l]},`✔ Saved shift: ${name||chosen.size+' people'}`)};
   const remove=l=>{if(V.ask!==l.id){V.ask=l.id;return say('Tap Delete again to remove '+lineName(l))}V.ask='';
     saveLines((list,people)=>{if(l.main)for(const [id,p] of Object.entries(all))if(p.g===l.id)people[id]={...p,g:'General'};return list.filter(x=>x.id!==l.id)},'✔ Shift deleted')};
   const project=[el('h2',{textContent:'Shifts'}),el('ul',{},...lines().map(l=>el('li',{},el('span',{textContent:lineName(l)},el('small',{textContent:`${l.main?'Main shift':'Temporary / extra'}, from ${l.start}${l.to?' to '+l.to:''}`})),btn('Edit',()=>load(l)),btn('Delete',()=>remove(l))))),
-    title,row(pn),el('small',{textContent:'Start date, and the shift on that date'}),row(start,first),el('small',{textContent:'End date (leave empty if it continues)'}),row(end),find2,el('ul',{},...boxes),
+    title,row(pn),row(need),el('small',{textContent:'Start date, and the shift on that date'}),row(start,first),el('small',{textContent:'End date (leave empty if it continues)'}),row(end),find2,el('ul',{},...boxes),
     row(btn('Clear form',()=>render()),btn('Save shift',save,{ariaPressed:true}))];
   const active=Object.entries(all).filter(([,p])=>p.g!=='Removed').sort(byName);
-  const master=table(['Name','EPF','Category','Shift'],active.map(([id,p])=>[p.name,id,p.cat||'-',GL(p.g)]));
+  const master=table(['Name','EPF','Category','Shift','Phone'],active.map(([id,p])=>[p.name,id,p.cat||'-',GL(p.g),tel(p.ph)||'-']));
   const trs=[...master.querySelectorAll('tr')].slice(1);
   trs.forEach((tr,i)=>{tr.className='tap';tr.onclick=()=>{edit.value=active[i][0];edit.onchange();edit.scrollIntoView({behavior:'smooth'})}});
   const look=el('input',{type:'search',className:'find',placeholder:'Search the employee list',ariaLabel:'Search employee list',oninput:e=>{const t=e.target.value.trim().toLowerCase();trs.forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(t))}});
@@ -368,12 +400,12 @@ async Staff(n){
   const month=active.filter(([,p])=>p.dob?.slice(5,7)===iso(new Date()).slice(5,7)).sort((x,y)=>x[1].dob.slice(8).localeCompare(y[1].dob.slice(8)));
   if(month.length)emp.unshift(el('h2',{textContent:'Birthdays this month'}),el('ul',{},...month.map(([,p])=>el('li',{},el('span',{textContent:p.name},el('small',{textContent:p.dob.slice(5)})),wish(p)))));
   $('view').replaceChildren(sub('sp',[['change','Shift change'],['emp','Employees'],['holiday','Holidays'],['shifts','Shifts']]),...({change,emp,holiday,shifts:project}[V.sp||'change']));
-  printOut('Staff',table(['EPF No','Full name','Calling name','Category','Group','Birthday'],Object.entries(all).sort(byName).map(([id,p])=>[id,p.full||'',p.name,p.cat||'',GL(p.g),p.dob||''])));
+  printOut('Staff',table(['EPF No','Full name','Calling name','Category','Group','Phone','WhatsApp','Birthday'],Object.entries(all).sort(byName).map(([id,p])=>[id,p.full||'',p.name,p.cat||'',GL(p.g),tel(p.ph),tel(p.wa),p.dob||''])));
 }};
 async function render(){
   const n=++seq;
   if(view==='Attendance')document.body.dataset.shift=shift;else delete document.body.dataset.shift;
-  $('tabs').replaceChildren(...['Attendance','Leave','Roster','Report','Staff'].map(v=>btn(v==='Staff'?'Settings':v,()=>{view=v;render()},{ariaPressed:v===view})));
+  $('tabs').replaceChildren(...['Attendance','Dashboard','Leave','Roster','Report','Staff'].map(v=>btn(v==='Staff'?'Settings':v,()=>{view=v;render()},{ariaPressed:v===view})));
   $('view').replaceChildren();$('print').replaceChildren();say('Loading…');
   try{
     const c=await read('settings/roster');if(c)cfg={anchor:cfg.anchor,people:{},...c};
@@ -384,7 +416,7 @@ async function render(){
   }catch(e){if(n===seq){say(e.message==='wrong password'?'Wrong password. ':'Couldn’t load. ');$('status').append(btn('Try again',render))}}
 }
 $('home').hidden=!!window.claude;
-async function refresh(){pulled=Date.now();try{if(await pull()&&['Attendance','Roster','Report'].includes(view)&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}catch(e){say('Offline. Showing the last loaded data.')}}
+async function refresh(){pulled=Date.now();try{if(await pull()&&['Attendance','Dashboard','Roster','Report'].includes(view)&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}catch(e){say('Offline. Showing the last loaded data.')}}
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return;
   const [d,c]=current();if(d+c!==auto){const follow=date+shift===auto;auto=d+c;if(follow){date=d;shift=c;render()}}
