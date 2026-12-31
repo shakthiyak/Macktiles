@@ -35,21 +35,25 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 <label>Chit operator<input id="op" list="people" placeholder="Type a name or EPF" autocomplete="off"></label><datalist id="people"></datalist>
 <label>Date<input id="date" type="date"></label>
 <div class="row" style="margin-top:8px"><button data-s="Day">☀ Day</button><button data-s="Night">🌙 Night</button></div>
+<label>Shift executive<select id="exec"><option value="">Choose a name</option></select></label>
+<label>QC checked by<div class="row"><input id="qc" list="people" placeholder="Type a name, then Add" autocomplete="off"><button type="button" class="s" id="qcadd">＋ Add</button></div></label><div class="chips" id="qcs"></div>
+<div id="found" class="err"></div><button id="load" hidden>Load saved record</button>
 <div id="cards"></div>
 <label>Remark<textarea id="remark" rows="3" maxlength="300" placeholder="Anything to note (optional)"></textarea></label>
 <div class="bar"><div id="total"></div><div id="msg" class="err" role="status"></div>
 <div class="row"><button id="see">View report</button><button id="save" class="go">Save</button></div></div>
 <button id="new">New form</button>
+<section class="card"><h2>Reports</h2><label>Month<input id="month" type="month"></label><div class="row" style="margin-top:8px"><button id="monthly">Month, shift wise</button><button id="logs">Change log</button></div><div id="rmsg" class="err"></div></section>
 </main>
 <div id="view" hidden></div>
 <script>
-const SHEET_URL=''; // paste the chit Apps Script /exec URL here
+const SHEET_URL='https://script.google.com/macros/s/AKfycbwynXNdhdF1tr6JwbaSFp5OgOyY97Iq7FM0T737Nymn-moEtfi-H_oIQwT3sUycyx4T/exec';
 const EMP_URL='https://script.google.com/macros/s/AKfycbwrTqZrvejfTxz2Rg8XAr3yib8MJAuvdvrov5-Plvg8Q1ImiH7OnqDEonXGqfuTj2Qg/exec';
 const types=['A','C','C2','Dw'],$=id=>document.getElementById(id);
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
-let shift,cancel,names=[];
+let shift,cancel,names=[],qc=[],base='',saved=null,seq=0;
 $('cards').append(...types.map(t=>{const d=el('section',{className:'card'});d.dataset.t=t;
-d.innerHTML=`<h2>${t}<span class="sum"></span></h2><div class="row"><label>Start no<input class="s" inputmode="numeric"></label><label>End no<input class="e" inputmode="numeric"></label></div><label>Cancel chit no</label><div class="row"><input class="x" inputmode="numeric" enterkeyhint="done" aria-label="${t} cancel chit no" placeholder="Number or last 3 digits"><button class="s add">＋ Add</button></div><div class="chips"></div><div class="err"></div>`;
+d.innerHTML=`<h2>${t}${{A:' - Sellable',Dw:' - Crates'}[t]||''}<span class="sum"></span></h2><div class="row"><label>Start no<input class="s" inputmode="numeric"></label><label>End no<input class="e" inputmode="numeric"></label></div><label>Cancel chit no</label><div class="row"><input class="x" inputmode="numeric" enterkeyhint="done" aria-label="${t} cancel chit no" placeholder="Number or last 3 digits"><button class="s add">＋ Add</button></div><div class="chips"></div><div class="err"></div><label>Remark / note<input class="note" maxlength="200"></label>`;
 const x=d.querySelector('.x'),add=()=>{
   const s=+d.querySelector('input.s').value,e=+d.querySelector('.e').value,v=x.value.trim(),err=d.querySelector('div.err');
   if(!v)return;
@@ -63,8 +67,8 @@ return d}));
 function data(){
   const rows=types.map(t=>{const d=document.querySelector(`[data-t="${t}"]`),start=d.querySelector('input.s').value.trim(),end=d.querySelector('.e').value.trim();
     const ok=/^\d+$/.test(start)&&/^\d+$/.test(end)&&+end>=+start&&end-start<5000,qty=ok?end-start+1:0;
-    return{type:t,start,end,ok,qty,cancel:cancel[t],good:ok?qty-cancel[t].length:0}});
-  return{operator:$('op').value.trim(),date:$('date').value,shift,remark:$('remark').value.trim(),rows}
+    return{type:t,start,end,ok,qty,cancel:cancel[t],note:d.querySelector('.note').value.trim(),good:ok?qty-cancel[t].length:0}});
+  return{operator:$('op').value.trim(),exec:$('exec').value,qc:[...qc],date:$('date').value,shift,remark:$('remark').value.trim(),rows}
 }
 function calc(){
   const r=data().rows;
@@ -78,6 +82,7 @@ function calc(){
 function check(){
   const v=data(),bad=[],now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   if(!v.operator)bad.push('Choose the chit operator.');else if(names.length&&!names.includes(v.operator))bad.push('Pick the operator from the list.');
+  if(!v.exec)bad.push('Choose the shift executive.');if(!v.qc.length)bad.push('Add who did the QC check.');
   if(!v.date||v.date>today)bad.push('Check the date.');
   v.rows.forEach(o=>{if((o.start||o.end||o.cancel.length)&&!o.ok)bad.push(o.type+': check start and end no.');
     else if(o.ok&&o.cancel.some(n=>n<+o.start||n>+o.end))bad.push(o.type+': a cancel no is outside the range.')});
@@ -86,13 +91,14 @@ function check(){
   return bad.length?null:v;
 }
 function reset(){
+  qc=[];base='';saved=null;$('exec').value='';showQc();$('save').textContent='Save';$('found').textContent='';$('load').hidden=true;
   cancel=Object.fromEntries(types.map(t=>[t,[]]));
   document.querySelectorAll('#form input,textarea').forEach(i=>i.value='');document.querySelectorAll('.card .err').forEach(e=>e.textContent='');
   const n=new Date(),h=n.getHours();if(h<6)n.setDate(n.getDate()-1);
   $('date').value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   setShift(h>=6&&h<18?'Day':'Night');
 }
-function setShift(s){shift=s;document.querySelectorAll('[data-s]').forEach(b=>b.ariaPressed=b.dataset.s===s);calc()}
+function setShift(s){shift=s;document.querySelectorAll('[data-s]').forEach(b=>b.ariaPressed=b.dataset.s===s);calc();lookup()}
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>setShift(b.dataset.s));
 document.addEventListener('input',e=>{if(!e.target.classList.contains('x'))calc()});
 $('new').onclick=()=>{if($('new').dataset.sure){reset();delete $('new').dataset.sure;$('new').textContent='New form';scrollTo(0,0)}else{$('new').dataset.sure=1;$('new').textContent='Tap again to clear'}};
@@ -101,30 +107,92 @@ $('save').onclick=async()=>{
   const v=check();if(!v||pending())return;
   if(!SHEET_URL){$('msg').textContent='Not saved: the Google Sheet is not connected yet.';return}
   $('save').disabled=true;$('msg').textContent='Saving…';
-  try{const r=await (await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(v)})).json();
-    if(!r.ok)throw 0;$('msg').textContent='✔ Saved';}
-  catch(e){$('msg').textContent='Not saved. Check the internet and try again.'}
+  try{const r=await api({op:'save',base,record:v});
+    if(r.error==='exists'){$('msg').textContent='Not saved: this shift already has a newer record.';lookup()}
+    else if(!r.ok)throw 0;
+    else{base=r.at;$('save').textContent='Update';$('found').textContent='';$('load').hidden=true;$('msg').textContent='✔ Saved'}}
+  catch(e){$('msg').textContent='Not saved. Check the internet and the script deployment.'}
   $('save').disabled=false;
 };
+async function api(q){
+  const r=await (await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(q)})).json();
+  if(r.v!==2)throw 0;return r;
+}
+function showQc(){$('qcs').replaceChildren(...qc.map(n=>el('button',{type:'button',textContent:n+' ✕',onclick:()=>{qc=qc.filter(x=>x!==n);showQc()}})))}
+$('qcadd').onclick=e=>{e.preventDefault();const n=$('qc').value.trim();
+  if(!n||(names.length&&!names.includes(n))){$('msg').textContent='Pick the QC name from the list.';return}
+  if(!qc.includes(n))qc.push(n);$('qc').value='';$('msg').textContent='';showQc()};
+const typed=()=>[...document.querySelectorAll('.card input,#op')].some(i=>i.value.trim());
+function fill(r){
+  const x=r.record;base=r.at;$('op').value=x.operator;$('remark').value=x.remark;qc=[...x.qc];showQc();
+  if(![...$('exec').options].some(o=>o.value===x.exec))$('exec').add(new Option(x.exec,x.exec));$('exec').value=x.exec;
+  x.rows.forEach(o=>{const d=document.querySelector(`[data-t="${o.type}"]`);d.querySelector('input.s').value=o.start;d.querySelector('.e').value=o.end;d.querySelector('.note').value=o.note||'';cancel[o.type]=[...o.cancel]});
+  calc();$('save').textContent='Update';$('load').hidden=true;$('found').textContent='Saved record loaded. Change it and tap Update.';
+}
+let shownKey='';
+async function lookup(){
+  const date=$('date').value,key=date+shift,my=++seq;if(!date)return;
+  if(key!==shownKey){
+    if(base){const s2=shift;reset0();$('date').value=date;shift=s2}
+    shownKey=key;
+  }
+  $('load').hidden=true;$('found').textContent='Checking the sheet…';
+  try{const r=await api({op:'get',date,shift});if(my!==seq)return;$('found').textContent='';
+    if(!r.record)return;
+    if(typed()){saved=r;$('found').textContent='This shift is already saved.';$('load').hidden=false}else fill(r)}
+  catch(e){if(my===seq)$('found').textContent='Could not check the sheet.'}
+}
+function reset0(){
+  base='';qc=[];showQc();cancel=Object.fromEntries(types.map(t=>[t,[]]));
+  document.querySelectorAll('.card input,#op,#remark').forEach(i=>i.value='');$('exec').value='';$('save').textContent='Save';calc();
+}
+$('load').onclick=()=>fill(saved);
+$('date').onchange=lookup;
+const show=on=>{$('view').hidden=!on;$('form').hidden=on;scrollTo(0,0)};
+const tbl=(head,rows)=>el('table',{},el('tr',{},...head.map(x=>el('th',{textContent:x}))),...rows.map(r=>el('tr',{},...r.map(x=>el('td',{textContent:x})))));
+const tools=()=>el('div',{className:'tools sp'},el('button',{textContent:'← Back',onclick:()=>show(false)}),el('button',{textContent:'Print',onclick:()=>print()}));
+async function report(kind){
+  const month=$('month').value;if(!month){$('rmsg').textContent='Choose a month.';return}
+  $('rmsg').textContent='Loading…';
+  try{
+    const r=await api({op:kind,month});$('rmsg').textContent='';
+    const nodes=[tools()];
+    if(kind==='log')nodes.push(el('h3',{textContent:'Change log '+month}),tbl(['Saved at','Date','Shift','Executive','Operator','What changed'],r.list));
+    else{
+      const recs=r.list.sort((a,b)=>(a.date+a.shift).localeCompare(b.date+b.shift));
+      const nums=x=>[...types.map(t=>x.rows.find(o=>o.type===t)?.good||0),x.rows.reduce((n,o)=>n+(o.ok?o.cancel.length:0),0)];
+      const head=['A Sellable','C','C2','Dw Crates','Cancel'];
+      const group=key=>{const g={};recs.forEach(x=>{const c=g[x[key]]||=[0,0,0,0,0,0];nums(x).forEach((n,i)=>c[i]+=n);c[5]++});return Object.entries(g).map(([k,c])=>[k,c[5],...c.slice(0,5)])};
+      const total=[0,0,0,0,0];recs.forEach(x=>nums(x).forEach((n,i)=>total[i]+=n));
+      nodes.push(el('h3',{textContent:'Chit summary '+month+' (QC okay counts)'}),
+        el('h3',{textContent:'Day and Night'}),tbl(['Shift','Records',...head],group('shift')),
+        el('h3',{textContent:'By shift executive'}),tbl(['Executive','Records',...head],group('exec')),
+        el('h3',{textContent:'All records'}),tbl(['Date','Shift','Executive',...head],[...recs.map(x=>[x.date,x.shift,x.exec,...nums(x)]),['Total','','',...total]]));
+    }
+    $('view').replaceChildren(...nodes);show(true);
+  }catch(e){$('rmsg').textContent='Could not load. Check the internet and the script deployment.'}
+}
+$('monthly').onclick=()=>report('month');$('logs').onclick=()=>report('log');
 $('see').onclick=()=>{
   const v=check();if(!v||pending())return;
   const t=el('table'),line=(c,tag='td')=>t.append(el('tr',{},...c.map(x=>el(tag,{textContent:x}))));
   line(['Chit Type','Start No','End No','No of Chits','QC okay','Remarks'],'th');
-  v.rows.forEach(o=>line([o.type,o.start,o.end,o.ok?o.qty:'',o.ok?o.good:'',o.cancel.length?o.cancel.length+' Cancel ('+o.cancel.join(', ')+')':o.ok?'-':'']));
+  v.rows.forEach(o=>line([o.type,o.start,o.end,o.ok?o.qty:'',o.ok?o.good:'',[o.cancel.length?o.cancel.length+' Cancel ('+o.cancel.join(', ')+')':'',o.note].filter(Boolean).join('. ')||(o.ok?'-':'')]));
   line(['Total','','',v.rows.reduce((a,o)=>a+o.qty,0),v.rows.reduce((a,o)=>a+o.good,0),'']);
   const sp=(a,b)=>el('div',{className:'sp'},el('span',{textContent:a}),el('span',{textContent:b}));
-  const show=on=>{$('view').hidden=!on;$('form').hidden=on;scrollTo(0,0)};
   $('view').replaceChildren(el('div',{className:'tools sp'},el('button',{textContent:'← Back',onclick:()=>show(false)}),el('button',{textContent:'Print',onclick:()=>print()})),
     sp('MACKSONS TILES LANKA PVT LTD','SORTING PRODUCTION DEPARTMENT'),el('h3',{textContent:'PRODUCTION CHIT SUMMARY'}),sp('Date: '+v.date,'Shift: '+v.shift),t,
     el('p',{textContent:v.remark?'Remark: '+v.remark:''}),
-    el('div',{className:'sg'},...['Operator Production: '+v.operator,'Q.C','Shift Executive Production','Shift Executive QA','Received Executive Production','Received Executive QA'].map(x=>el('span',{textContent:x}))));
+    el('div',{className:'sg'},...['Operator Production: '+v.operator,'Q.C: '+v.qc.join(', '),'Shift Executive Production: '+v.exec,'Shift Executive QA','Received Executive Production','Received Executive QA'].map(x=>el('span',{textContent:x}))));
   show(true);
 };
 function people(r){
   const l=Object.entries(r?.people||{}).filter(([,p])=>p.g!=='Removed'&&p.name).sort((a,b)=>/Operator/.test(b[1].cat)-/Operator/.test(a[1].cat)||a[1].name.localeCompare(b[1].name));
   if(!l.length)return;names=l.map(([id,p])=>p.name+' ('+id+')');$('people').replaceChildren(...names.map(n=>new Option('',n)));
+  const keep=$('exec').value;$('exec').replaceChildren(new Option('Choose a name',''),...l.filter(([,p])=>/Executive/.test(p.cat)).map(([,p])=>new Option(p.name,p.name)));
+  if(keep){if(![...$('exec').options].some(o=>o.value===keep))$('exec').add(new Option(keep,keep));$('exec').value=keep}
 }
 try{people(JSON.parse(localStorage.getItem('cache'))['settings/roster'])}catch(e){}
 fetch(EMP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'settings/roster'})}).then(r=>r.json()).then(r=>people(r.data)).catch(()=>{});
-reset();
+reset();$('month').value=$('date').value.slice(0,7);
 </script></body></html>
