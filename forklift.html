@@ -310,5 +310,22 @@ $('list').addEventListener('input',()=>dirty=true);
 guard($('add').parentNode);
 [['fv','view'],['fs','share'],['fd','save']].forEach(([i,m])=>$(i).onclick=()=>ready||Object.keys(items).length?report(null,m):say('Still loading, try again.'));
 </script>
+
+<!-- Macktiles theme -->
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+@media screen{
+:root,:root:not([data-theme=light]),:root[data-theme=dark]{--bg:#f2f0ee!important;--card:#fff!important;--ink:#1b1718!important;--mute:#6b6061!important;--mut:#6b6061!important;--soft:#6b6061!important;--line:#ded8d7!important;--acc:#aa222f!important;--accent:#aa222f!important;--on:#fff!important;--accink:#fff!important;--yel:#aa222f!important;--yink:#fff!important;}
+body{background:var(--bg)!important;color:var(--ink);font-family:Barlow,system-ui,sans-serif!important}
+button,input,select,textarea{font-family:Barlow,system-ui,sans-serif!important}
+h1,h2{font-family:'Barlow Condensed',Impact,sans-serif!important;letter-spacing:0}
+h1{font-size:30px!important}h2{font-size:23px!important;border-bottom-color:var(--acc)!important}
+header{border-image:none!important;border-bottom:4px solid #aa222f!important;padding-bottom:10px}
+.mt-foot{text-align:center;padding:18px 16px 28px;margin-top:24px;border-top:4px solid #aa222f;font-size:14px;color:var(--ink)}
+}
+@media screen and (prefers-color-scheme:dark){:root,:root:not([data-theme=light]){--bg:#151213!important;--card:#221d1e!important;--ink:#f1ecec!important;--mute:#b3a8a9!important;--mut:#b3a8a9!important;--soft:#b3a8a9!important;--line:#3a3233!important;--acc:#ee7d86!important;--accent:#ee7d86!important;--on:#1b1718!important;--accink:#1b1718!important;--yel:#ee7d86!important;--yink:#1b1718!important;}}
+@media print{.mt-foot{display:none}}
+</style>
+<footer class="mt-foot">© 2026 Macktiles Lanka<br>Developed by <b>Shakthi Chathuranga</b></footer>
 </body>
 </html>
