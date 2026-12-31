@@ -40,10 +40,17 @@ a{display:block;padding:16px 14px;background:var(--tile);color:var(--ink);text-d
 a b{display:block;font:700 23px/1.1 'Barlow Condensed',Impact,sans-serif;margin-bottom:4px}
 a:hover,a:focus-visible{background:var(--red);color:#fff}
 a:focus-visible{outline:3px solid var(--ink)}
-.main,.wide{grid-column:1/-1}
+.main,.wide,.formats{grid-column:1/-1}
+.formats{background:var(--tile);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:6px}
+.formats summary{cursor:pointer;list-style:none;padding:16px 14px;position:relative}
+.formats summary::-webkit-details-marker{display:none}
+.formats summary::after{content:'▾';position:absolute;right:14px;top:16px;font-size:20px}
+.formats[open] summary::after{content:'▴'}
+.formats summary b{display:block;font:700 23px/1.1 'Barlow Condensed',Impact,sans-serif;margin-bottom:4px}
+.formats .sub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 12px 12px}
 .main{background:var(--red);color:#fff;padding:24px 18px}
 .main:hover{background:#86101c}
-@media (max-width:420px){nav{grid-template-columns:minmax(0,1fr)}.top img{height:36px}}
+@media (max-width:420px){nav,.formats .sub{grid-template-columns:minmax(0,1fr)}.top img{height:36px}}
 @media (min-width:900px){main{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}nav{order:1}section{order:2}}
 </style>
 </head>
@@ -56,6 +63,8 @@ a:focus-visible{outline:3px solid var(--ink)}
 <section aria-live="polite">
   <h2>Attendance</h2>
   <div id="att"><h3>Attendance</h3><p>Loading…</p></div>
+  <h2 style="margin-top:20px">Production</h2>
+  <div id="prod"><h3>Sorting report</h3><p>Loading…</p></div>
   <h2 style="margin-top:20px">Pending</h2>
   <div id="rep"><h3>Sorting report</h3><p>Loading…</p></div>
   <div id="fork"><h3>Forklifts</h3><p>Loading…</p></div>
@@ -63,9 +72,14 @@ a:focus-visible{outline:3px solid var(--ink)}
 <nav aria-label="Pages">
   <a class="main" href="sorting-report.html"><b>Daily sorting report</b>Enter today’s kiln and sorting figures and make the PDF</a>
   <a href="sorting-summary.html"><b>Sorting summary</b>Saved days, monthly totals and change log</a>
-  <a href="sorting-line-check-list.html"><b>Line check list</b>Check each line and send the messages</a>
-  <a href="daily-routine.html"><b>Daily sorting update</b>Fill in and share on WhatsApp</a>
   <a href="sorting-attendance.html"><b>Attendance</b>Mark attendance, shifts and absent for the sorting section</a>
+  <details class="formats">
+    <summary><b>Message Formats</b>Line check list and Daily sorting update (WhatsApp messages)</summary>
+    <div class="sub">
+      <a href="sorting-line-check-list.html"><b>Line check list</b>Check each line and send the messages</a>
+      <a href="daily-routine.html"><b>Daily sorting update</b>Fill in and share on WhatsApp</a>
+    </div>
+  </details>
   <a class="wide" href="forklift.html"><b>Forklift service</b>Service board for the forklifts</a>
   <a class="wide" href="net-test.html"><b>Connection test</b>Use this if data will not load or save</a>
 </nav>
@@ -83,22 +97,40 @@ function show(id,title,lines,none){
 async function get(url){const r=await fetch(url);if(!r.ok)throw 0;return r.json()}
 const nowShift=()=>{const n=new Date(),h=n.getHours();if(h<6)n.setDate(n.getDate()-1);return[n.toLocaleDateString('en-CA'),h>=6&&h<18?'D':'N']};
 async function attendance(){
-  const [d,sh]=nowShift(),title=(sh==='D'?'Day shift':'Night shift')+', '+new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const [d,sh]=nowShift(),when=new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}),title=(sh==='D'?'Day shift + General':'Night shift')+', '+when;
+  const doc=async k=>{const r=await fetch(ATT,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'attendance/'+d+'_'+k})});if(!r.ok)throw 0;const o=await r.json();if(!o||o.error)throw 0;return o.data};
+  const tally=a=>{const ids=Object.keys(a.marks),c={P:0,H:0,A:0,L:0};ids.forEach(id=>{if(c[a.marks[id]]!==undefined)c[a.marks[id]]++});return{c,total:ids.length,ab:ids.filter(id=>a.marks[id]==='A'||a.marks[id]==='L').map(id=>((a.names&&a.names[id])||id)+(a.marks[id]==='L'?' (informed)':''))}};
+  const fmt=t=>'Present '+t.c.P+(t.c.H?' · Half day '+t.c.H:'')+' · Absent '+(t.c.A+t.c.L)+(t.c.L?' (informed '+t.c.L+')':'')+' · Total '+t.total;
   try{
-    const r=await fetch(ATT,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'attendance/'+d+'_'+sh})});
-    if(!r.ok)throw 0;const o=await r.json();if(!o||o.error)throw 0;const a=o.data;
-    if(!a||!a.marks){show('att',title,[],'Not marked yet');return}
-    const ids=Object.keys(a.marks),c={P:0,H:0,A:0,L:0};ids.forEach(id=>{if(c[a.marks[id]]!==undefined)c[a.marks[id]]++});
-    const out=['Present '+c.P+(c.H?' · Half day '+c.H:'')+' · Absent '+(c.A+c.L)+(c.L?' (informed '+c.L+')':'')+' · Total '+ids.length];
-    const ab=ids.filter(id=>a.marks[id]==='A'||a.marks[id]==='L').map(id=>((a.names&&a.names[id])||id)+(a.marks[id]==='L'?' (informed)':''));
-    if(ab.length)out.push('Absent: '+ab.join(', '));
-    if(a.by)out.push('Marked by '+a.by);
+    const ks=sh==='D'?['D','G']:['N'],docs=await Promise.all(ks.map(doc)),out=[],tt=[],ab=[];
+    ks.forEach((k,i)=>{const a=docs[i],name=k==='D'?'Day shift':k==='G'?'General (8.30–5.30)':'Night shift';
+      if(!a||!a.marks){out.push(name+': not marked yet');return}
+      const t=tally(a);tt.push(t);out.push(name+': '+fmt(t));if(t.ab.length)ab.push(name.split(' ')[0]+': '+t.ab.join(', '))});
+    if(tt.length>1){const s={c:{P:0,H:0,A:0,L:0},total:0};tt.forEach(t=>{for(const k in s.c)s.c[k]+=t.c[k];s.total+=t.total});out.unshift('Day + General together: '+fmt(s))}
+    ab.forEach(x=>out.push('Absent — '+x));
     show('att',title,out,'');
   }catch(e){show('att',title,[],'Could not load. Open the attendance page to check.')}
+}
+const n0=x=>Math.round(+x||0).toLocaleString('en-GB'),pc=x=>x==null?'-':x.toFixed(1)+'%';
+function production(all){
+  const rs=all.filter(x=>x&&x.date&&x.s).sort((a,b)=>String(a.date).localeCompare(String(b.date))),last=rs[rs.length-1],out=[];
+  if(!last){show('prod','Sorting report',[],'No report has been saved yet');return}
+  const s=last.s,tl=(s.lines||[]).filter(l=>l.target),lt=tl.reduce((a,l)=>a+l.target,0),le=lt?tl.reduce((a,l)=>a+l.out,0)/lt*100:null;
+  const t=last.date===day(0)?'Today':last.date===day(1)?'Yesterday':'Last report',pan=+s.pan||0,lv=s.level;
+  out.push('Sorted: '+n0(s.sorted)+' SQM (Day '+n0(s.day)+' · Night '+n0(s.night)+')');
+  out.push('Kiln output: '+n0(s.kiln)+' SQM · Sorting efficiency '+pc(s.kiln?s.sorted/s.kiln*100:null)+' · Line efficiency '+pc(le));
+  const ch=(s.ch||[]).map(c=>c.nm+' '+pc(c.kiln?c.out/c.kiln*100:null));if(ch.length)out.push('Kiln channels: '+ch.join(' · '));
+  out.push('Downtime: '+n0(s.dtTot)+' min');
+  out.push('Pancons in WIP: '+pan+' / '+(s.risk||35)+(lv==='bad'?' — RISK LEVEL REACHED':lv==='warn'?' — high':''));
+  const ym=day(0).slice(0,7),mo=rs.filter(x=>x.date.startsWith(ym)),kd=mo.filter(x=>x.s.kiln>0),sum=(a,f)=>a.reduce((q,x)=>q+(+f(x)||0),0);
+  show('prod',t+' ('+last.date+')',out,'');
+  if(mo.length){const k=sum(kd,x=>x.s.kiln),m=['This month ('+new Date(ym+'-15T12:00').toLocaleDateString('en-GB',{month:'long'})+'): '+mo.length+' day'+(mo.length>1?'s':'')+' recorded','Sorted '+n0(sum(mo,x=>x.s.sorted))+' SQM · Sorting efficiency '+pc(k?sum(kd,x=>x.s.sorted)/k*100:null)+' · Downtime '+n0(sum(mo,x=>x.s.dtTot))+' min'],r=mo.filter(x=>x.s.level==='bad').length;if(r)m.push('Days at Pancon risk level: '+r);
+    const h=document.createElement('h3');h.textContent=m[0];const u=document.createElement('ul');m.slice(1).forEach(l=>u.append(el('li',l)));document.getElementById('prod').append(h,u)}
 }
 async function report(){
   try{
     const all=await get(SHEET);if(!Array.isArray(all))throw 0;
+    try{production(all)}catch(e){show('prod','Sorting report',[],'Could not read the saved reports')}
     const last=all.filter(x=>x&&x.date).sort((a,b)=>String(a.date).localeCompare(String(b.date))).pop();
     const out=[];
     if(!last)out.push('No report has been saved yet');
@@ -108,7 +140,7 @@ async function report(){
       if(String(s.pi||'').trim())out.push('Pending issues ('+last.date+'):\n'+String(s.pi).trim());
     }
     show('rep','Sorting report',out,'Nothing pending. Last report: '+(last&&last.date));
-  }catch(e){show('rep','Sorting report',[],'Could not load. Open the report page to check.')}
+  }catch(e){show('rep','Sorting report',[],'Could not load. Open the report page to check.');show('prod','Sorting report',[],'Could not load. Open the report page to check.')}
 }
 async function forks(){
   try{
