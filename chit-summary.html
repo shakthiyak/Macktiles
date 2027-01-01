@@ -134,7 +134,7 @@ const post=async body=>(await fetch(SHEET_URL,{method:'POST',headers:{'Content-T
 let base='',baseKey='';
 const key=v=>v.date+'|'+v.shift,say=t=>$('msg').textContent=t;
 const HEAD=['Chit type','Start no','End no','No of chits','QC okay','Remarks'];
-const body=v=>v.rows.map(o=>[o.type,o.start||'-',o.end||'-',o.ok?o.qty:'-',o.ok?o.good:'-',o.cancel.length?o.cancel.length+' Cancel ('+o.cancel.join(', ')+')':'-']);
+let body=v=>v.rows.map(o=>[o.type,o.start||'-',o.end||'-',o.ok?o.qty:'-',o.ok?o.good:'-',o.cancel.length?o.cancel.length+' Cancel ('+o.cancel.join(', ')+')':'-']);
 const totals=v=>['Total','','',v.rows.reduce((a,o)=>a+o.qty,0),v.rows.reduce((a,o)=>a+o.good,0),''];
 const info=v=>[['Date',v.date],['Shift',v.shift],['Chit operator',v.operator],['Shift executive',v.exec||'-'],['QC OK by',(v.qc||[]).join(', ')||'-']];
 function table(v){
@@ -156,7 +156,7 @@ async function send(v,b){
     else if(r.error==='exists'){
       const g=await post({op:'get',date:v.date,shift:v.shift});
       if(!g.record)throw 0;say('');
-      ask('Already saved at '+g.at+'. Replace it?',v,[['Cancel'],['Open the saved one',()=>fill(g.record,g.at)],['Replace',()=>send(v,g.at),'go']]);
+      ask('Already saved at '+g.at+'. Open it first, then change it.',v,[['Cancel'],['Open the saved one',()=>fill(g.record,g.at)]]);
     }else throw 0;
   }catch(e){say('Not saved. Check the internet and try again.')}
   $('save').disabled=false;
@@ -244,4 +244,163 @@ function people(r){
 try{people(JSON.parse(localStorage.getItem('cache'))['settings/roster'])}catch(e){}
 fetch(EMP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'settings/roster'})}).then(r=>r.json()).then(r=>people(r.data)).catch(()=>{});
 reset();
-</script></body></html>
+</script><script>
+const LB={A:'A - Sellable',Dw:'DW - Crates'},lab=t=>LB[t]||t,RED=[170,34,47];
+const store_=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let recs=store_('chit-recs')||{},clean;
+const keep=(v,at)=>{recs[key(v)]={v,at};store_('chit-recs',recs)};
+const snap=()=>{const v=data();return JSON.stringify([v.operator,v.exec,v.qc,v.remark,v.rows.map(o=>[o.start,o.end,o.cancel,o.note])])};
+document.querySelectorAll('[data-t] h2').forEach(h=>h.firstChild.textContent=lab(h.closest('[data-t]').dataset.t));
+body=v=>v.rows.map(o=>[lab(o.type),o.start||'-',o.end||'-',o.ok?o.qty:'-',o.ok?o.good:'-',[o.cancel.length?o.cancel.length+' Cancel ('+o.cancel.join(', ')+')':'',o.note].filter(Boolean).join(' | ')||'-']);
+
+/* operators only */
+document.body.append(el('datalist',{id:'ops'}));$('op').setAttribute('list','ops');
+people=r=>{const l=Object.entries(r?.people||{}).filter(([,p])=>p.g!=='Removed'&&p.name);if(!l.length)return;
+  store_('chit-people',r);setTimeout(duty);const n=([id,p])=>p.name+' ('+id+')',o=l.filter(([,p])=>/Operator/.test(p.cat));
+  names=l.map(n);$('people').replaceChildren(...names.map(x=>new Option('',x)));
+  $('ops').replaceChildren(...(o.length?o:l).map(x=>new Option('',n(x))))};
+people(store_('chit-people'));
+
+/* on-duty operators: 2 day, 2 night, 2 off roster from the attendance app */
+const ROSTER={1:[1983,3250,3131],2:[3168,2885,3263,3289],3:[1444,3123,2701,3244]};
+const hint=el('small');$('op').after(hint);
+function duty(){
+  const r=store_('chit-people');if(!r?.people)return;
+  const all=Object.entries(r.people).filter(([,p])=>p.g!=='Removed'&&p.name),o=all.filter(([,p])=>/Operator/.test(p.cat));
+  const d=Date.parse($('date').value+'T00:00Z'),code=g=>['D','D','N','N','',''][((Math.round((d-Date.UTC(2026,9,[20,16,18][g-1]))/864e5)%6)+6)%6];
+  const on=Object.entries(ROSTER).filter(([g])=>code(+g)===shift[0]).flatMap(([,l])=>l);
+  const hit=(o.length?o:all).filter(([id])=>on.includes(Number(String(id).replace(/\D/g,''))));
+  $('ops').replaceChildren(...(hit.length?hit:o.length?o:all).map(([id,p])=>new Option('',p.name+' ('+id+')')));
+  hint.textContent=hit.length?'Showing '+shift+' shift operators ('+hit.length+')':'No roster match, showing all operators';
+}
+
+/* load saved data by date + shift */
+const _reset=reset;reset=()=>{const f=[...document.querySelectorAll('#reports input,#reports select')],k=f.map(i=>i.value);_reset();f.forEach((i,n)=>i.value=k[n])};
+const _fill=fill;fill=(v,at)=>{_fill(v,at);keep(v,at);clean=snap()};
+const _send=send;send=async(v,b)=>{await _send(v,b);if($('msg').textContent.startsWith('✔')){keep(v,base);clean=snap()}};
+async function load(){
+  const d=$('date').value,s=shift,k=d+'|'+s;if(!d)return;
+  duty();seq();
+  if(baseKey&&baseKey!==k&&snap()===clean){reset();$('date').value=d;setShift(s);clean=snap()}
+  const use=(r,at)=>{if(baseKey===k&&base===at)return;if(snap()===clean||confirm('A saved report exists for '+d+' '+s+'. Load it? Your changes will be lost.'))fill(r,at)};
+  const c=recs[k];if(c)use(c.v,c.at);
+  if(!SHEET_URL)return;if(!c)say('Checking saved data…');
+  try{const g=await post({op:'get',date:d,shift:s});if($('date').value!==d||shift!==s)return;
+    if(g.record){keep(g.record,g.at);use(g.record,g.at)}else say('')}
+  catch(e){say('Could not check saved data.')}
+}
+$('date').onchange=load;
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{setShift(b.dataset.s);load()});
+
+/* clear button */
+const clr=$('new');clr.textContent='🧹 Clear';clr.style.margin=0;$('rep').after(clr);
+let sure;clr.onclick=()=>{if(!sure){clr.textContent='Tap again';sure=setTimeout(()=>{sure=0;clr.textContent='🧹 Clear'},3000);return}
+  clearTimeout(sure);sure=0;clr.textContent='🧹 Clear';reset();clean=snap();seq();scrollTo(0,0)};
+
+/* view + PDF, A4 landscape */
+document.head.append(el('style',{textContent:'@media print{@page{size:A4 landscape;margin:10mm}}#view{max-width:1100px}'}));
+function show(doc){
+  const vis=on=>{$('view').hidden=!on;$('form').hidden=on;scrollTo(0,0)},btn=(t,f)=>el('button',{textContent:t,onclick:f});
+  const tbl=s=>{const t=el('table'),line=(c,tag)=>t.append(el('tr',{},...c.map(x=>el(tag,{textContent:x}))));if(s.head)line(s.head,'th');s.rows.forEach(r=>line(r,'td'));return el('div',{className:'scroll'},t)};
+  $('view').replaceChildren(el('div',{className:'tools'},btn('← Back',()=>vis(false)),btn('🖨 Print',()=>print()),btn('📤 Share',()=>out(doc,'share')),btn('⬇ PDF',()=>out(doc,'save'))),
+    el('div',{className:'rh'},el('img',{src:$('logo').src}),el('div',{},el('b',{textContent:doc.title}),el('em',{textContent:doc.sub}),el('small',{textContent:'Sorting Production Department'}))),
+    ...doc.parts.flatMap(s=>[el('h3',{textContent:s.t}),tbl(s)]),
+    el('div',{className:'sg',style:'grid-template-columns:repeat(3,1fr)'},...(doc.sign||[]).map(x=>el('span',{textContent:x}))));
+  vis(true);
+}
+async function out(d,mode){
+  const tell=t=>{say(t);if(!$('view').hidden)alert(t)};
+  if(!window.jspdf)return tell('PDF is still loading, try again.');
+  if(/[^\x00-\xff]/.test(JSON.stringify(d)))return tell('PDF cannot show Sinhala or Tamil letters. Use View, then Print.');
+  const p=new window.jspdf.jsPDF({orientation:'landscape',format:'a4'}),L=14,W=269,img=$('logo');let y=42;
+  const font=(n,b,c=[30,30,30])=>{p.setFontSize(n);p.setFont('helvetica',b?'bold':'normal');p.setTextColor(...c)};
+  if(img.naturalWidth)p.addImage(img.src,'PNG',L,8,22*img.naturalWidth/img.naturalHeight,22);
+  font(18,true);p.text(d.title,283,16,{align:'right'});font(13,true,RED);p.text(d.sub,283,23,{align:'right'});
+  font(9);p.text('Sorting Production Department',283,29,{align:'right'});p.setFillColor(...RED);p.rect(L,33,W,1.2,'F');
+  d.parts.forEach(s=>{
+    const n=s.rows[0].length,w=s.w||Array(n).fill(1),sum=w.reduce((a,b)=>a+b),cw=w.map(x=>x*W/sum);
+    const draw=(c,h)=>{font(9,h,h?[255,255,255]:[30,30,30]);const t=c.map((x,i)=>p.splitTextToSize(String(x),cw[i]-4)),ht=Math.max(...t.map(a=>a.length))*4+3;
+      if(y+ht>196){p.addPage();y=14;if(s.head&&!h){draw(s.head,true);font(9)}}
+      let x=L;t.forEach((a,i)=>{p.setFillColor(...(h?RED:[255,255,255]));p.setDrawColor(200);p.rect(x,y,cw[i],ht,'FD');p.text(a,x+2,y+4.5);x+=cw[i]});y+=ht};
+    if(y>172){p.addPage();y=14}y+=7;font(12,true,RED);p.text(s.t,L,y);y+=2.5;
+    if(s.head)draw(s.head,true);s.rows.forEach(r=>draw(r,false))});
+  if(d.sign){if(y>165){p.addPage();y=14}y+=20;font(9);d.sign.forEach((t,i)=>{const x=L+(i%3)*92,yy=y+Math.floor(i/3)*16;p.line(x,yy,x+82,yy);p.text(t,x,yy+5)})}
+  const name=d.file+'.pdf',blob=p.output('blob');
+  if(mode==='share'){const f=new File([blob],name,{type:'application/pdf'});
+    if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:name})}catch(e){if(e.name!=='AbortError')tell('Could not share. Use PDF.')}return}}
+  const a=el('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+const chit=v=>({title:'Production Chit Summary',sub:v.date+'  '+v.shift+' shift',file:'Chit-summary-'+v.date+'-'+v.shift,
+  parts:[{t:'Details',head:['Chit operator','Shift executive','QC OK by'],rows:[[v.operator,v.exec||'-',v.qc.join(', ')||'-']]},
+    {t:'Chit details',head:HEAD,w:[3,2,2,2,2,6],rows:[...body(v),totals(v)]},...(v.remark?[{t:'Remark',rows:[[v.remark]]}]:[])],
+  sign:['Operator Production: '+v.operator,'Q.C: '+v.qc.join(', '),'Shift Executive Production','Shift Executive QA','Received Executive Production','Received Executive QA']});
+
+/* period reports */
+$('reports').innerHTML=`<h3>This form</h3><div class="three"><button id="see">👁 View</button><button id="share">📤 Share</button><button id="down" class="go">⬇ PDF</button></div>
+<h3>Period report</h3><div class="three"><button data-p="10">Today</button><button data-p="7">This month</button><button data-p="4">This year</button></div>
+<div class="row"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label></div>
+<label>Shift<select id="fs"><option value="">Day and night</option><option>Day</option><option>Night</option></select></label>
+<div class="three" style="margin-top:8px"><button id="pv" class="go">👁 View</button><button id="ps">📤 Share</button><button id="pd">⬇ PDF</button></div>`;
+$('see').onclick=current(v=>show(chit(v)));$('share').onclick=current(v=>out(chit(v),'share'));$('down').onclick=current(v=>out(chit(v),'save'));
+function build(list,log,from,to,f){
+  list=list.filter(v=>!f||v.shift===f).sort((a,b)=>key(a).localeCompare(key(b)));
+  const long=(new Date(to)-new Date(from))/864e5>62;
+  const group=fn=>{const m={};list.forEach(v=>v.rows.filter(r=>r.ok).forEach(r=>{const k=fn(v,r),g=m[k]||(m[k]={s:new Set(),q:0,c:0,g:0});g.s.add(key(v));g.q+=r.qty;g.c+=r.cancel.length;g.g+=r.good}));return Object.entries(m)};
+  const sec=(t,label,rows)=>({t,head:[label,'Reports','Chits','Cancel','QC okay','Cancel %'],w:[4,1,1,1,1,1],rows:rows.map(([k,g])=>[k,g.s.size,g.q,g.c,g.g,(g.c*100/g.q).toFixed(1)])});
+  const ops=group(v=>v.operator).sort((a,b)=>b[1].q-a[1].q),top=ops[0],worst=[...ops].sort((a,b)=>b[1].c-a[1].c)[0];
+  const cancels=list.flatMap(v=>v.rows.filter(r=>r.cancel.length).map(r=>[v.date,v.shift,v.operator,lab(r.type),r.cancel.length,r.cancel.join(', ')]));
+  const notes=list.flatMap(v=>v.rows.filter(r=>r.note).map(r=>[v.date,v.shift,v.operator,lab(r.type),r.note]));
+  const changes=(log||[]).filter(r=>!f||r[2]===f);
+  return{title:'Chit Summary Report',sub:(from===to?from:from+' to '+to)+(f?'  '+f+' shift':''),file:'Chit-report-'+from+'-'+to,parts:[
+    {t:'Highlights',rows:[['Most chits',top[0]+' ('+top[1].q+')'],['Most cancels',worst[1].c?worst[0]+' ('+worst[1].c+')':'No cancels']]},
+    sec('By chit operator','Operator',ops),sec('By shift','Shift',group(v=>v.shift)),sec('By chit type','Type',group((v,r)=>lab(r.type))),
+    sec(long?'By month':'By date',long?'Month':'Date',group(v=>v.date.slice(0,long?7:10))),
+    ...(cancels.length?[{t:'Cancelled chits',head:['Date','Shift','Operator','Type','Qty','Chit nos'],w:[2,1,4,2,1,6],rows:cancels}]:[]),
+    ...(notes.length?[{t:'Grade remarks',head:['Date','Shift','Operator','Type','Remark'],w:[2,1,4,2,8],rows:notes}]:[]),
+    ...(changes.length?[{t:'Change log',head:['Saved at','Date','Shift','Executive','Operator','What changed'],w:[3,2,1,3,3,7],rows:changes}]:[])]};
+}
+async function period(mode){
+  const from=$('from').value,to=$('to').value,f=$('fs').value;
+  if(!from||!to||from>to)return say('Choose a correct From and To date.');
+  say('Loading report…');
+  try{const r=await post({op:'report',from,to});if(!r.list)throw 0;
+    if(!r.list.some(v=>(!f||v.shift===f)&&v.rows.some(x=>x.ok)))return say('No saved reports for this period.');
+    const d=build(r.list,r.log,from,to,f);say('');mode?out(d,mode):show(d)}
+  catch(e){say('Could not load. Check the internet and the script deployment.')}
+}
+$('pv').onclick=()=>period();$('ps').onclick=()=>period('share');$('pd').onclick=()=>period('save');
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const t=$('date').value;$('from').value=t.slice(0,+b.dataset.p)+({10:'',7:'-01',4:'-01-01'})[b.dataset.p];$('to').value=b.dataset.p==='10'?t:t.slice(0,+b.dataset.p)+(b.dataset.p==='7'?'-'+new Date(t.slice(0,4),t.slice(5,7),0).getDate():'-12-31')});
+history=()=>{};
+$('rep').onclick=()=>{const p=$('reports');p.hidden=!p.hidden;$('rep').textContent=p.hidden?'📊 Reports':'✕ Close reports';
+  if(!p.hidden){if(!$('from').value)document.querySelector('[data-p="7"]').click();p.scrollIntoView({behavior:'smooth'})}};
+/* chit numbers continue from the previous shift */
+let last={},seqKey='';
+const card=t=>document.querySelector(`[data-t="${t}"]`);
+types.forEach(t=>{card(t).querySelector('h2').after(el('div',{className:'seq'}));card(t).querySelector('.chips').before(el('label',{},'Grade remark',el('input',{className:'nt',maxLength:150})))});
+const _data=data;data=()=>{const v=_data();v.rows.forEach(o=>{if(!o.end&&!o.cancel.length&&o.start===card(o.type).querySelector('input.s').dataset.auto)o.start='';o.note=card(o.type).querySelector('.nt').value.trim();o.prev=last[o.type]?last[o.type].n:''});return v};
+const problem=t=>{const s=+card(t).querySelector('input.s').value,l=last[t];if(!s||!l||s===l.n+1)return '';
+  return s<=l.n?`${s} is already used. Next is ${l.n+1}.`:`${s-l.n-1} chit(s) skipped. Next is ${l.n+1}.`};
+function mark(){types.forEach(t=>{const c=card(t),p=problem(t),l=last[t],i=c.querySelector('input.s'),used=p&&c.querySelector('.e').value!=='';
+  const show=p&&(used||i.value!==i.dataset.auto);i.style.outline=show?'3px solid #e08a00':'';
+  c.querySelector('.seq').textContent=show?'⚠ '+p:l?`Previous end: ${l.n} (${l.at})`:''})}
+function apply(list,k){
+  last={};list.filter(v=>key(v)<k).sort((a,b)=>key(a).localeCompare(key(b))).forEach(v=>v.rows.filter(r=>r.ok).forEach(r=>last[r.type]={n:+r.end,at:v.date+' '+v.shift}));
+  if(baseKey!==k)types.forEach(t=>{const i=card(t).querySelector('input.s');if(i.value===''||i.value===i.dataset.auto){i.value=last[t]?last[t].n+1:'';i.dataset.auto=i.value}});
+  mark();
+}
+async function seq(){
+  const d=$('date').value,k=d+'|'+shift;if(!d)return;seqKey=k;
+  apply(Object.values(recs).map(r=>r.v),k);
+  if(!SHEET_URL)return;
+  const from=new Date(Date.parse(d)-120*864e5).toISOString().slice(0,10);
+  try{const r=await post({op:'report',from,to:d});if(r.list&&seqKey===k&&$('date').value+'|'+shift===k)apply(r.list,k)}catch(e){}
+}
+document.addEventListener('input',mark);
+const _ask=ask;ask=(title,v,b)=>{_ask(title,v,b);if(title.startsWith('Are these')){
+  const w=v.rows.filter(r=>r.ok&&problem(r.type)).map(r=>lab(r.type)+': '+problem(r.type));
+  if(w.length)$('ask').querySelector('h2').after(el('p',{className:'err',textContent:'⚠ '+w.join(' ')}))}};
+const _fill2=fill;fill=(v,at)=>{_fill2(v,at);v.rows.forEach(o=>{const c=card(o.type);if(c)c.querySelector('.nt').value=o.note||''});clean=snap();mark()};
+document.head.append(el('style',{textContent:'.seq{font-weight:700;margin-top:6px}'}));
+clean=snap();load();
+</script>
+</body></html>
