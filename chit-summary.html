@@ -255,33 +255,14 @@ body=v=>v.rows.map(o=>[lab(o.type),o.start||'-',o.end||'-',o.ok?o.qty:'-',o.ok?o
 
 /* operators and executives for the selected date and shift, from the attendance app */
 ['op','exec'].forEach(id=>$(id).replaceWith(el('select',{id})));
-const hint=el('small');$('op').after(hint);
 const put=(id,v)=>{const s=$(id);if(v&&![...s.options].some(o=>o.value===v))s.add(new Option(v,v));if(v&&!names.includes(v))names.push(v);s.value=v||''};
 const options=(id,list,text)=>{const v=$(id).value;$(id).replaceChildren(new Option(text,''),...list.map(([i,p])=>new Option(p.name+' ('+i+')',p.name+' ('+i+')')));put(id,v)};
-const L=(id,first,extra)=>({id,start:'2026-12-30',first,...extra});
-const DEF=[L('Pawan',0,{main:1}),L('Ravindu',2,{main:1}),L('Imesh',4,{main:1}),L('t3244',1,{members:['3244']}),L('t3451',1,{members:['3451']}),L('t3182',5,{members:['3182']}),L('t3289',3,{members:['3289']}),L('t3344','G',{members:['3344']})];
-const HOL={'2027-01-15':1,'2027-02-04':1,'2027-04-13':1,'2027-04-14':1,'2027-05-01':1,'2027-05-20':1,'2027-08-15':1,'2027-12-25':1};
-const planned=(cfg,p,id,d)=>{const ls=cfg.lines||DEF,l=ls.filter(l=>!l.main&&l.start<=d&&(!l.to||d<=l.to)&&l.members?.includes(id)).pop()||ls.find(x=>x.main&&x.id===p.g)||{first:'G'};
-  if(l.first==='G')return new Date(d+'T12:00').getDay()===0||(cfg.holidays||HOL)[d]?'O':'G';
-  return 'DDNNOO'[(((Math.round((Date.parse(d)-Date.parse(l.start))/864e5)+ +l.first)%6)+6)%6]};
-const emp=async path=>(await(await fetch(EMP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path})})).json()).data;
-let cfg=store_('chit-people'),dutyNo=0;
-async function duty(){
-  const d=$('date').value,s=shift[0],n=++dutyNo;if(!d||!cfg?.people)return;
-  const all=Object.entries(cfg.people).filter(([,p])=>p.name).sort((a,b)=>/Operator/.test(b[1].cat)-/Operator/.test(a[1].cat)||a[1].name.localeCompare(b[1].name));
-  const staff=all.filter(([,p])=>p.g!=='Removed'&&!/Executive/.test(p.cat||'')),execs=all.filter(([,p])=>p.g!=='Removed'&&/Executive/.test(p.cat||''));
-  options('exec',execs,'Select executive (optional)');
-  hint.textContent='Loading '+d+' '+shift+'…';
-  let got=[];
-  try{got=await Promise.all(['attendance/'+d+'_'+s,'moves/'+d,'leaves/'+d,...(s==='D'?['attendance/'+d+'_G']:[])].map(emp))}catch(e){}
-  if(n!==dutyNo)return;
-  const [att,mv,lv,gen]=got,marks={...gen?.marks,...att?.marks},want=s==='D'?['D','G']:['N'];
-  let list=staff.filter(([id,p])=>(want.includes(mv?.m?.[id]||planned(cfg,p,id,d))||mv?.c?.[s]?.[id])&&!['A','L'].includes(marks[id])&&!(lv?.m?.[id]!==undefined&&!marks[id]));
-  if(Object.keys(marks).length)list=staff.filter(([id])=>['P','H'].includes(marks[id]));
-  options('op',list.length?list:staff,'Select operator');
-  hint.textContent=!list.length?'No one found for this shift, showing all':Object.keys(marks).length?'Present on '+d+' '+shift+': '+list.length:'Attendance not marked, showing roster: '+list.length;
-  const by=att?.by&&execs.find(([,p])=>p.name===att.by);
-  if(by&&!$('exec').value&&!baseKey){const same=snap()===clean;put('exec',by[1].name+' ('+by[0]+')');if(same)clean=snap()}
+let cfg=store_('chit-people');
+function duty(){
+  if(!cfg?.people)return;
+  const all=Object.entries(cfg.people).filter(([,p])=>p.name&&p.g!=='Removed').sort((a,b)=>/Operator/.test(b[1].cat)-/Operator/.test(a[1].cat)||a[1].name.localeCompare(b[1].name));
+  options('exec',all.filter(([,p])=>/Executive/.test(p.cat||'')),'Select executive (optional)');
+  options('op',all.filter(([,p])=>!/Executive/.test(p.cat||'')),'Select operator');
 }
 people=r=>{if(!r?.people)return;cfg=r;store_('chit-people',r);names=Object.entries(r.people).filter(([,p])=>p.name).map(([id,p])=>p.name+' ('+id+')');setTimeout(duty)};
 const _r0=reset;reset=()=>{_r0();$('op').value='';$('exec').value='';setTimeout(duty)};
@@ -298,9 +279,9 @@ async function load(){
   if(baseKey&&baseKey!==k&&snap()===clean){reset();$('date').value=d;setShift(s);clean=snap()}
   const use=(r,at)=>{if(baseKey===k&&base===at)return;if(snap()===clean||confirm('A saved report exists for '+d+' '+s+'. Load it? Your changes will be lost.'))fill(r,at)};
   const c=recs[k];if(c)use(c.v,c.at);
-  if(!SHEET_URL)return;if(!c)say('Checking saved data…');
+  if(!SHEET_URL)return;
   try{const g=await post({op:'get',date:d,shift:s});if($('date').value!==d||shift!==s)return;
-    if(g.record){keep(g.record,g.at);use(g.record,g.at)}else say('')}
+    if(g.record){keep(g.record,g.at);use(g.record,g.at)}}
   catch(e){say('Could not check saved data.')}
 }
 $('date').onchange=load;
@@ -422,8 +403,8 @@ clean=snap();load();
 (()=>{const box=el('div',{className:'card',id:'conn'});document.querySelector('#form header').after(box);
 const why=e=>e&&e.name==='SyntaxError'?'the link did not return data. Deploy with access set to "Anyone".':'no connection. Open the page in Chrome from your GitHub link and check the internet.';
 async function test(){
-  const a=el('div',{textContent:'Employee list: checking…'}),b=el('div',{textContent:'Google Sheet: checking…'});
-  box.hidden=false;box.replaceChildren(a,b,el('button',{textContent:'Check again',onclick:test}));
+  const a=el('div',{}),b=el('div',{});
+  box.hidden=true;box.replaceChildren(a,b,el('button',{textContent:'Check again',onclick:test}));
   let ok=0;
   try{const r=await(await fetch(EMP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'settings/roster'})})).json();
     people(r.data);const n=Object.keys(r.data?.people||{}).length;a.textContent=n?'✔ Employee list: '+n+' names':'✖ Employee list is empty.';if(n)ok++}
@@ -432,7 +413,7 @@ async function test(){
   else try{const t=$('date').value,r=await post({op:'report',from:t,to:t});
     if(r.v===3&&r.list){b.textContent='✔ Google Sheet connected';ok++}else b.textContent='✖ Google Sheet: old script. Paste the new Code.gs and deploy a New version.'}
   catch(e){b.textContent='✖ Google Sheet: '+why(e)}
-  if(ok===2)box.hidden=true;
+  box.hidden=ok===2;
 }
 test()})();
 </script>
