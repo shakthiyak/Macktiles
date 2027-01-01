@@ -76,7 +76,7 @@ dialog::backdrop{background:#0009}dialog p{margin:8px 0}
 <dialog id="ask" aria-label="Confirm"></dialog>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const SHEET_URL=''; // paste the chit Apps Script /exec URL here
+const SHEET_URL='https://script.google.com/macros/s/AKfycbwynXNdhdF1tr6JwbaSFp5OgOyY97Iq7FM0T737Nymn-moEtfi-H_oIQwT3sUycyx4T/exec';
 const EMP_URL='https://script.google.com/macros/s/AKfycbwrTqZrvejfTxz2Rg8XAr3yib8MJAuvdvrov5-Plvg8Q1ImiH7OnqDEonXGqfuTj2Qg/exec';
 const types=['A','C','C2','Dw'],$=id=>document.getElementById(id);
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
@@ -402,5 +402,24 @@ const _ask=ask;ask=(title,v,b)=>{_ask(title,v,b);if(title.startsWith('Are these'
 const _fill2=fill;fill=(v,at)=>{_fill2(v,at);v.rows.forEach(o=>{const c=card(o.type);if(c)c.querySelector('.nt').value=o.note||''});clean=snap();mark()};
 document.head.append(el('style',{textContent:'.seq{font-weight:700;margin-top:6px}'}));
 clean=snap();load();
+</script>
+<script>
+/* connection check: shows why names or saved data do not load */
+(()=>{const box=el('div',{className:'card',id:'conn'});document.querySelector('#form header').after(box);
+const why=e=>e&&e.name==='SyntaxError'?'the link did not return data. Deploy with access set to "Anyone".':'no connection. Open the page in Chrome from your GitHub link and check the internet.';
+async function test(){
+  const a=el('div',{textContent:'Employee list: checking…'}),b=el('div',{textContent:'Google Sheet: checking…'});
+  box.hidden=false;box.replaceChildren(a,b,el('button',{textContent:'Check again',onclick:test}));
+  let ok=0;
+  try{const r=await(await fetch(EMP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({op:'get',path:'settings/roster'})})).json();
+    people(r.data);const n=Object.keys(r.data?.people||{}).length;a.textContent=n?'✔ Employee list: '+n+' names':'✖ Employee list is empty.';if(n)ok++}
+  catch(e){a.textContent='✖ Employee list: '+why(e)}
+  if(!SHEET_URL)b.textContent='✖ Google Sheet: SHEET_URL is empty in this file. Saved data and previous chit no cannot load.';
+  else try{const t=$('date').value,r=await post({op:'report',from:t,to:t});
+    if(r.v===3&&r.list){b.textContent='✔ Google Sheet connected';ok++}else b.textContent='✖ Google Sheet: old script. Paste the new Code.gs and deploy a New version.'}
+  catch(e){b.textContent='✖ Google Sheet: '+why(e)}
+  if(ok===2)box.hidden=true;
+}
+test()})();
 </script>
 </body></html>
