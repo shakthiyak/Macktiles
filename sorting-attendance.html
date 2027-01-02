@@ -299,29 +299,32 @@ async Dashboard(n){
 },
 async Roster(n){
   const from=V.rf||=date,to=V.rt||=add(from,13),mv=await range('moves',from,to);if(n!==seq)return;
-  const all=staff(),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x])),team=V.rv!=='emp';
+  const all=staff(),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x])),grp=V.rv==='grp',team=!grp&&V.rv!=='emp';
   const people=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName);
   const chosen=V.sel||=new Set();
   const show=(c,d)=>c==='O'?'OFF':c==='G'&&dow(d)===6?'H':c;
   const k=team?1:2,person=([id,p])=>[p.name,...(team?[]:[id]),...ds.map(d=>show(m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
   const gap=['',...ds.map(()=>'')],temps=lines().filter(l=>!l.main&&l.start<=to&&(!l.to||l.to>=from)),busy=new Set(temps.flatMap(l=>l.members));
-  const makeBody=()=>team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
+  const groups=()=>[...mains().map(l=>[l.name,people.filter(([,p])=>p.g===l.id)]),['General / other',people.filter(([,p])=>!mains().some(l=>l.id===p.g))]].filter(g=>g[1].length);
+  const makeBody=()=>grp?groups().flatMap(([name,list])=>[[`${name} (${list.length})`,'',...ds.map(()=>'')],...list.map(person)]):team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
       ...temps.map(l=>[lineName(l),...ds.map(d=>d<l.start||(l.to&&d>l.to)?'':show(rot(l,d),d))]),gap,
       ...people.filter(([id,p])=>p.g==='General'&&!busy.has(id)).map(person)]
     :people.filter(([id])=>!chosen.size||chosen.has(id)).map(person);
   const head=[...(team?['Shift']:['Name','EPF No']),...ds.map(d=>dayName(d).slice(0,3)+' '+d.slice(8)+'/'+d.slice(5,7)+(hols()[d]?'*':''))];
   const holder=el('div'),count=el('summary');let body;
   const draw=()=>{
-    body=makeBody();const t=table(head,body);t.classList.add('roster');
-    t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((c,i)=>{if(i<k)return;const d=ds[i-k];if(hols()[d])c.classList.add('hol');if(dow(d)===6)c.classList.add('sat');if(dow(d)===0&&!hols()[d])c.classList.add('sun');const x=c.textContent;if(c.tagName==='TD'&&x)c.classList.add(x.includes('↔')?'cT':'c'+x[0])}));
+    body=makeBody();
+    const paint=rows=>{const t=table(head,rows);t.classList.add('roster');
+    t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((c,i)=>{if(i<k)return;const d=ds[i-k];if(hols()[d])c.classList.add('hol');if(dow(d)===6)c.classList.add('sat');if(dow(d)===0&&!hols()[d])c.classList.add('sun');const x=c.textContent;if(c.tagName==='TD'&&x)c.classList.add(x.includes('↔')?'cT':'c'+x[0])}));return t};
+    const parts=grp?groups().flatMap(([name,list])=>[el('h2',{textContent:`${name} (${list.length})`}),paint(list.map(person))]):[paint(body)];
     count.textContent=chosen.size?`Select employees (${chosen.size} selected)`:'Select employees (all shown)';
-    holder.replaceChildren(t);printOut(`Sorting roster ${from} to ${to}`,t.cloneNode(true));
+    holder.replaceChildren(...parts);const copy=el('div',{},...parts.map(x=>x.cloneNode(true)));printOut(`Sorting roster ${from} to ${to}`,copy);
   };
   const boxes=people.map(([id,p])=>{const c=el('input',{type:'checkbox',checked:chosen.has(id),onchange:()=>{c.checked?chosen.add(id):chosen.delete(id);draw()}});return el('li',{},el('label',{},c,` ${p.name} (${id})`))});
   const look=el('input',{type:'search',className:'find',placeholder:'🔍 Type a name or EPF',ariaLabel:'Search employees',oninput:e=>{const q=e.target.value.trim();boxes.forEach(li=>li.hidden=!matches(li.textContent,q))}});
   const choose=el('details',{open:!!V.so,ontoggle:e=>V.so=e.target.open},count,look,el('ul',{className:'picks'},...boxes),row(btn('Clear selection',()=>{chosen.clear();boxes.forEach(li=>li.querySelector('input').checked=false);draw()})));
-  $('view').replaceChildren(sub('rv',[['team','Shift wise'],['emp','Employee wise']]),
-    row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),...(team?[]:[choose]),holder,
+  $('view').replaceChildren(sub('rv',[['team','Shift wise'],['grp','Shift members'],['emp','Employee wise']]),
+    row(dateBox(from,v=>{V.rf=v;V.rt='';render()},'From'),dateBox(to,v=>{V.rt=v;render()},'To')),...(V.rv==='emp'?[choose]:[]),holder,
     ...(team?[row(btn('Add / edit shifts',()=>{view='Staff';V.sp='shifts';render()}))]:[]),pdfBtn(),row(btn('Download Excel (colour)',()=>excel('roster_'+from+'_'+to,[head,...body],ds,k))));
   draw();
 },
