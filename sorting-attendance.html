@@ -204,14 +204,22 @@ async Attendance(n){
   const key=date+'_'+shift;
   const [saved,mv,lv]=await Promise.all([read('attendance/'+key),read('moves/'+date),read('leaves/'+date)]);
   if(n!==seq)return;
-  const members=sh=>Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&!isExec(p)&&((mv?.m?.[id]||normal(p,date,id))===sh||mv?.c?.[sh]?.[id])).sort(byName);
+  const sheets=Object.fromEntries(await Promise.all(['D','N','G'].map(async c=>[c,await read('attendance/'+date+'_'+c)])));if(n!==seq)return;
+  // A saved past sheet is the truth: later shift changes never alter who was on it.
+  const past=date<iso(new Date());
+  const members=sh=>{const now=Object.entries(staff()).filter(([id,p])=>p.g!=='Removed'&&!isExec(p)&&((mv?.m?.[id]||normal(p,date,id))===sh||mv?.c?.[sh]?.[id]));
+    if(!past)return now.sort(byName);
+    const rec=sheets[sh],elsewhere=id=>['D','N','G'].some(c=>c!==sh&&sheets[c]?.marks?.[id]);
+    if(!rec)return now.filter(([id])=>!elsewhere(id)).sort(byName);
+    const ids=new Set(Object.keys(rec.marks).filter(id=>(!mv?.m?.[id]||mv.m[id]===sh)&&!(rec.notes?.[id]?.startsWith('Duty cover')&&!mv?.c?.[sh]?.[id])));
+    for(const id of Object.keys(staff()))if(mv?.m?.[id]===sh||mv?.c?.[sh]?.[id])ids.add(id);
+    return[...ids].map(id=>[id,staff()[id]||{name:rec.names?.[id]||id}]).sort(byName)};
   const list=members(shift),pair=shift==='D'?'G':shift==='G'?'D':'';
   const other=pair?await read('attendance/'+date+'_'+pair):null;if(n!==seq)return;
   const count=(title,ids,marks)=>{const c={P:0,H:0,A:0,L:0};ids.forEach(([id])=>{if(marks[id])c[marks[id]]++});return `${title}: total ${ids.length}, present ${c.P}, half day ${c.H}, absent ${c.A+c.L} (informed ${c.L})`};
   const totals=()=>{if(!pair)return'';const od=drafts[date+'_'+pair],m={...(od?.dirty?od.marks:other?.marks)};
     for(const [id] of members(pair))if(lv?.m?.[id]!==undefined)m[id]||='L';
     return count('Day + General',[...list,...members(pair)],{...m,...d.marks})};
-  const sheets=Object.fromEntries(await Promise.all(['D','N','G'].map(async c=>[c,await read('attendance/'+date+'_'+c)])));if(n!==seq)return;
   const d=drafts[key]||={marks:{...saved?.marks},dirty:false};
   if(!d.dirty){d.marks={...saved?.marks};d.notes={...saved?.notes};for(const id in d.notes){d.notes[id]=d.notes[id].replace(/^Duty cover( \(half\))?(: )?/,'');if(!d.notes[id])delete d.notes[id]}}
   for(const [id] of list)if(lv?.m?.[id]!==undefined)d.marks[id]||='L';
@@ -300,12 +308,14 @@ async Dashboard(n){
     el('h2',{textContent:'Full attendance'}),el('p',{textContent:full.join(', ')||'No data'}));
 },
 async Roster(n){
-  const from=V.rf||=date,to=V.rt||=add(from,13),mv=await range('moves',from,to);if(n!==seq)return;
+  const from=V.rf||=date,to=V.rt||=add(from,13),mv=await range('moves',from,to),att=await range('attendance',from,to);if(n!==seq)return;
+  const rec={};for(const a of att){const day=rec[a.date]||={who:{},sh:new Set()};day.sh.add(a.shift);for(const id in a.marks)day.who[id]=a.shift}
+  const worked=(id,d)=>d>iso(new Date())?null:rec[d]?.who[id]||(d<iso(new Date())&&rec[d]?.sh.has('D')&&rec[d]?.sh.has('N')?'O':null);
   const all=staff(),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x])),grp=V.rv==='grp',team=!grp&&V.rv!=='emp';
   const people=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName);
   const chosen=V.sel||=new Set();
   const show=(c,d)=>c==='O'?'OFF':c==='G'&&dow(d)===6?'H':c;
-  const k=team?1:2,person=([id,p])=>[p.name,...(team?[]:[id]),...ds.map(d=>show(m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
+  const k=team?1:2,person=([id,p])=>[p.name,...(team?[]:[id]),...ds.map(d=>show(worked(id,d)||m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
   const gap=['',...ds.map(()=>'')],temps=lines().filter(l=>!l.main&&l.start<=to&&(!l.to||l.to>=from)),busy=new Set(temps.flatMap(l=>l.members));
   const groups=()=>[...mains().map(l=>[l.name,people.filter(([id,p])=>groupAt(id,p.g,to)===l.id)]),['General / other',people.filter(([id,p])=>!mains().some(l=>l.id===groupAt(id,p.g,to)))]].filter(g=>g[1].length);
   const makeBody=()=>grp?groups().flatMap(([name,list])=>[[`${name} (${list.length})`,'',...ds.map(()=>'')],...list.map(person)]):team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
