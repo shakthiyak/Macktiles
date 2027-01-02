@@ -100,9 +100,7 @@ const x=d.querySelector('.x'),add=()=>{
   if(hit.length!==1){err.textContent=hit.length?'More than one chit ends with '+v+'. Type more digits.':v+' is not between '+s+' and '+e+'.';return}
   if(cancel[t].includes(hit[0])){err.textContent=hit[0]+' is already added.';return}
   cancel[t].push(hit[0]);x.value='';err.textContent='';calc();x.focus()};
-d.querySelector('.add').onclick=add;
-const first=el('button',{type:'button',textContent:'✖ Start chit is cancelled',onclick:()=>{x.value=d.querySelector('input.s').value;if(!x.value)d.querySelector('div.err').textContent='Enter the start number first.';add()}});
-first.style.marginTop='8px';d.querySelector('.chips').before(first);x.onchange=add;x.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();add()}};
+d.querySelector('.add').onclick=add;x.onchange=add;x.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();add()}};
 return d}));
 function data(){
   const rows=types.map(t=>{const d=document.querySelector(`[data-t="${t}"]`),start=d.querySelector('input.s').value.trim(),end=d.querySelector('.e').value.trim();
@@ -395,7 +393,7 @@ const problem=t=>{const s=+card(t).querySelector('input.s').value,l=last[t];if(!
   return s<=l.n?`${s} is already used. Next is ${l.n+1}.`:`${s-l.n-1} chit(s) skipped. Next is ${l.n+1}.`};
 function mark(){types.forEach(t=>{const c=card(t),p=problem(t),l=last[t],i=c.querySelector('input.s'),used=p&&c.querySelector('.e').value!=='';
   const show=p&&(used||i.value!==i.dataset.auto);i.style.outline=show?'3px solid #e08a00':'';
-  c.querySelector('.seq').textContent=show?'⚠ '+p:l?`Previous end: ${l.n} (${l.at})`:''})}
+  c.querySelector('.seq').classList.toggle('warn',!!show);c.querySelector('.seq').textContent=show?'⚠ '+p:l?`Previous end: ${l.n} (${l.at})`:''})}
 function apply(list,k){
   last={};list.filter(v=>key(v)<k).sort((a,b)=>key(a).localeCompare(key(b))).forEach(v=>v.rows.filter(r=>r.ok).forEach(r=>last[r.type]={n:+r.end,at:v.date+' '+v.shift}));
   if(baseKey!==k)types.forEach(t=>{const i=card(t).querySelector('input.s');if(i.value===''||i.value===i.dataset.auto){i.value=last[t]?last[t].n+1:'';i.dataset.auto=i.value}});
@@ -413,7 +411,7 @@ const _ask=ask;ask=(title,v,b)=>{_ask(title,v,b);if(title.startsWith('Are these'
   const w=v.rows.filter(r=>r.ok&&problem(r.type)).map(r=>lab(r.type)+': '+problem(r.type));
   if(w.length)$('ask').querySelector('h2').after(el('p',{className:'err',textContent:'⚠ '+w.join(' ')}))}};
 const _fill2=fill;fill=(v,at)=>{_fill2(v,at);v.rows.forEach(o=>{const c=card(o.type);if(c)c.querySelector('.nt').value=o.note||''});clean=snap();mark()};
-document.head.append(el('style',{textContent:'.seq{font-weight:700;margin-top:6px}'}));
+document.head.append(el('style',{textContent:'.seq{font-weight:700;font-size:18px;margin-top:8px;padding:8px 12px;border-radius:8px;background:#1565c0;color:#fff}.seq.warn{background:#ffb300;color:#1b1718}.seq:empty{display:none}'}));
 const _ask2=ask;ask=(title,v,b)=>{_ask2(title,v,b);if(!title.startsWith('Are these'))return;
   const d=$('ask'),go=d.querySelector('.acts .go'),n=new Date(),h=n.getHours(),ns=h>=6&&h<18?'Day':'Night';if(h<6)n.setDate(n.getDate()-1);
   const today=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);
