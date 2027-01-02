@@ -346,7 +346,7 @@ async function out(d,mode){
 }
 const chit=v=>({title:'Production Chit Summary',sub:v.date+'  '+v.shift+' shift',file:'Chit-summary-'+v.date+'-'+v.shift,
   parts:[{t:'Details',head:['Chit operator','Shift executive','QC OK by'],rows:[[v.operator,v.exec||'-',v.qc.join(', ')||'-']]},
-    {t:'Chit details',head:HEAD,w:[3,2,2,2,4,2,4],rows:[...body(v),totals(v)]},...(v.remark?[{t:'Remark',rows:[[v.remark]]}]:[])],
+    {t:'Chit details',head:HEAD,w:[2.6,3,3,1.8,4,1.8,2.8],rows:[...body(v),totals(v)]},...(v.remark?[{t:'Remark',rows:[[v.remark]]}]:[])],
   sign:['Operator Production: '+v.operator,'Q.C: '+v.qc.join(', '),'Shift Executive Production','Shift Executive QA','Received Executive Production','Received Executive QA']});
 
 /* period reports */
@@ -445,5 +445,104 @@ async function test(){
   box.hidden=ok===2;
 }
 test()})();
+</script>
+<script>
+(()=>{
+const GR=['A','C','C2','Dw'];
+const css=el('style',{textContent:'#lt{position:fixed;inset:0;z-index:30;overflow:auto;background:var(--bg);padding:12px}#lt>div{max-width:620px;margin:auto}#lt .lr{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}#lt .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#lt button{margin-top:8px}#lt .paper{background:#fff;color:#000;padding:16px;margin-top:10px;font-size:14px}#lt .paper img{display:block;height:64px;margin:auto}#lt .paper h3{font-size:15px;text-align:center;border-bottom:1px solid #000;padding-bottom:6px}#lt .paper td{font-size:12px;height:30px}#lt .paper th{background:#dadada;font-size:12px}#lt .sg2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}#lt .sg2>div{border-top:1px solid #000;font-size:12px}'});
+const ov=el('div',{id:'lt',hidden:true}),box=el('div',{}),list=el('div',{}),msg=el('p',{className:'err'});ov.append(box);document.head.append(css);document.body.append(ov);
+const date=el('input',{type:'date'}),op=el('input',{}),ex=el('input',{});
+const lab=(t,i)=>el('label',{},t,i);
+const btn=(t,f,c='')=>el('button',{type:'button',textContent:t,onclick:f,className:c});
+const sel=(a,v)=>{const s=el('select',{},...a.map(x=>new Option(x==='Dw'?'DW':x,x)));s.value=v;return s};
+const rows=[];
+function add(type='A',no='',d=date.value,shift=data().shift,note=''){
+  if(rows.length>=60){msg.textContent='Up to 60 chits at a time.';return}
+  const r={type:sel(GR,type),no:el('input',{inputMode:'numeric',value:no}),date:el('input',{type:'date',value:d}),shift:sel(['Day','Night'],shift),note:el('input',{value:note,maxLength:30})};
+  r.box=el('div',{className:'lr'},el('div',{className:'two'},lab('Grade',r.type),lab('Chit no',r.no),lab('Date raised',r.date),lab('Shift',r.shift)),lab('Remarks',r.note),
+    btn('✕ Remove',()=>{rows.splice(rows.indexOf(r),1);r.box.remove()}));
+  rows.push(r);list.append(r.box);
+}
+function open(){
+  const v=data();date.value=v.date;op.value=v.operator;ex.value=v.exec||'';msg.textContent='';rows.length=0;list.replaceChildren();
+  v.rows.forEach(o=>o.cancel.forEach(n=>add(o.type,String(n),v.date,v.shift)));
+  if(!rows.length)add();
+  ov.hidden=false;ov.scrollTop=0;
+}
+async function make(mode){
+  msg.textContent='';
+  const name=s=>s.replace(/\s*\([^)]*\)\s*$/,'').trim();
+  const used=rows.filter(r=>r.no.value.trim());
+  if(!date.value||!used.length){msg.textContent='Enter the letter date and at least one chit no.';return}
+  if(used.some(r=>!/^\d{1,8}$/.test(plain(r.no.value))||!r.date.value)){msg.textContent='Check each chit no and date raised.';return}
+  if(mode==='view'){
+    used.sort((a,b)=>GR.indexOf(a.type.value)-GR.indexOf(b.type.value)||plain(a.no.value)-plain(b.no.value));
+    const d=x=>x.split('-').reverse().join('/'),P=t=>el('p',{textContent:t}),dots='..............................';
+    const img=$('logo')||document.querySelector('img[src^="data:image/png"]');
+    const tr=(c,t='td')=>el('tr',{},...c.map(x=>el(t,{textContent:x})));
+    const body=Array.from({length:Math.max(6,used.length)},(_,i)=>{const r=used[i];return tr([i+1,...(r?[code(r.type.value,plain(r.no.value),r.date.value),d(r.date.value),r.shift.value,r.note.value]:['','','',''])])});
+    const sign=(who,role)=>el('div',{},P('Signature: '+dots),P('Name: '+(name(who)||dots)),el('b',{textContent:role}),P('Date: '+dots));
+    const paper=el('div',{className:'paper'},...(img?[el('img',{src:img.src,alt:'Macktiles'})]:[]),
+      P('From: Sorting Line Section, Production Department'),P('To: Planning Department'),P('Date: '+d(date.value)),
+      el('h3',{textContent:'Subject: Request to Cancel Un-Printed Chit (Barcode Not Generated)'}),P('Dear Sir / Madam,'),
+      P('I am writing to request the cancellation of the chit(s) listed below, which were raised from the Sorting Line Section but for which the barcode was not printed. Kindly take the necessary action in the system to cancel the following chit(s):'),
+      el('table',{},tr(['No.','Chit Number','Date Raised','Shift','Remarks'],'th'),...body),
+      P('The above chit(s) were raised in the system but the barcode was not printed due to a printing/technical issue. As the record was not printed, it needs to be cancelled from the system to avoid discrepancies in production and stock records.'),
+      P('Please take the necessary action to cancel the above chit(s) from the system at your earliest convenience.'),P('Thank you.'),P('Sincerely,'),
+      el('div',{className:'sg2'},sign(op.value,'Chit Operator on Duty'),sign(ex.value,'Executive on Duty')));
+    const back=()=>{pv.remove();box.hidden=false};
+    const pv=el('div',{},btn('← Back',back),' ',btn('📤 Share',()=>make('share')),' ',btn('⬇ Download PDF',()=>make('save'),'go'),paper);
+    ov.querySelectorAll(':scope>div').forEach(x=>{if(x!==box)x.remove()});box.hidden=true;ov.append(pv);ov.scrollTop=0;return}
+  if(!window.jspdf){msg.textContent='PDF is still loading, try again.';return}
+  if(/[^\x00-\xff]/.test(op.value+ex.value+used.map(r=>r.note.value).join(''))){msg.textContent='Type in English letters for the PDF.';return}
+  const p=new window.jspdf.jsPDF(),L=22,W=166;
+  const f=(b,s=11)=>{p.setFont('helvetica',b?'bold':'normal');p.setFontSize(s)};
+    used.sort((a,b)=>GR.indexOf(a.type.value)-GR.indexOf(b.type.value)||plain(a.no.value)-plain(b.no.value));
+  const dmy=d=>d.split('-').reverse().join('/');
+  for(let pg=0;pg<used.length;pg+=12){const part=used.slice(pg,pg+12);if(pg){p.addPage()}
+  const img=$('logo')||document.querySelector('img[src^="data:image/png"]');
+  if(img){const h=18,w=h*img.naturalWidth/img.naturalHeight;p.addImage(img.src,'PNG',105-w/2,8,w,h)}
+  f(1);p.text('From:',L,34);p.text('To:',L,42);p.text('Date:',L,50);
+  f(0);p.text('Sorting Line Section, Production Department',L+14,34);p.text('Planning Department',L+14,42);p.text(dmy(date.value),L+14,50);
+  f(1);p.text('Subject: Request to Cancel Un-Printed Chit (Barcode Not Generated)',105,62,{align:'center'});p.line(L,65,L+W,65);
+  let y=74;
+  const para=t=>{f(0);const a=p.splitTextToSize(t,W);p.text(a,L,y);y+=a.length*5+4};
+  para('Dear Sir / Madam,');
+  para('I am writing to request the cancellation of the chit(s) listed below, which were raised from the Sorting Line Section but for which the barcode was not printed. Kindly take the necessary action in the system to cancel the following chit(s):');
+  const cw=[14,56,28,22,46],n=Math.max(6,part.length),h=n>6?6.5:10;
+  const line=(c,ht,head)=>{let x=L;c.forEach((t,i)=>{p.setFillColor(218,218,218);p.rect(x,y,cw[i],ht,head?'FD':'S');f(head,9.5);p.text(p.splitTextToSize(t,cw[i]-3)[0]||'',x+cw[i]/2,y+ht/2+1.3,{align:'center'});x+=cw[i]});y+=ht};
+  line(['No.','Chit Number','Date Raised','Shift','Remarks'],8,true);
+  for(let i=0;i<n;i++){const r=part[i];line([String(pg+i+1),...(r?[code(r.type.value,plain(r.no.value),r.date.value),dmy(r.date.value),r.shift.value,r.note.value]:['','','',''])],h)}
+  y+=10;
+  para('The above chit(s) were raised in the system but the barcode was not printed due to a printing/technical issue. As the record was not printed, it needs to be cancelled from the system to avoid discrepancies in production and stock records.');
+  para('Please take the necessary action to cancel the above chit(s) from the system at your earliest convenience.');
+  para('Thank you.');para('Sincerely,');
+  y=Math.max(y+12,250);
+  [[L,name(op.value),'Chit Operator on Duty'],[L+90,name(ex.value),'Executive on Duty']].forEach(([x,who,role])=>{
+    p.line(x,y,x+76,y);f(0,10);p.text('Signature: ..............................',x,y+7);p.text('Name: '+(who||'..............................'),x,y+14);
+    f(1,10);p.text(role,x,y+21);f(0,10);p.text('Date: ..............................',x,y+28)});
+  }
+  const file='Chit-cancel-letter-'+date.value+'.pdf',blob=p.output('blob');
+  if(mode==='share'){const s=new File([blob],file,{type:'application/pdf'});
+    if(navigator.canShare?.({files:[s]})){try{await navigator.share({files:[s],title:file})}catch(e){if(e.name!=='AbortError')msg.textContent='Could not share. Use Download PDF.'}return}}
+  const a=el('a',{href:URL.createObjectURL(blob),download:file});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+const rg=sel(GR,'A'),from=el('input',{inputMode:'numeric'}),to=el('input',{inputMode:'numeric',placeholder:'Only for several'}),bmsg=el('div',{className:'err'}),rm=el('input',{maxLength:30,placeholder:'Optional'});
+const bulk=el('div',{className:'lr'},el('b',{},'Add chits (one number, or From and To)'),lab('Grade',rg),el('div',{className:'two'},lab('From chit no',from),lab('To chit no',to)),lab('Remark for these chits',rm),
+  btn('＋ Add these chits',()=>{
+    const a=plain(from.value),b=plain(to.value)||a;bmsg.textContent='';
+    if(!/^\d{1,8}$/.test(a)||!/^\d{1,8}$/.test(b)||+b<+a){bmsg.textContent='Check the From and To numbers.';return}
+    rows.filter(r=>!r.no.value.trim()).forEach(r=>{rows.splice(rows.indexOf(r),1);r.box.remove()});
+    const has=n=>rows.some(r=>r.type.value===rg.value&&+plain(r.no.value)===n);
+    const nums=[];for(let n=+a;n<=+b&&nums.length<=60;n++)if(!has(n))nums.push(n);
+    if(rows.length+nums.length>60){bmsg.textContent='Up to 60 chits at a time.';return}
+    nums.forEach(n=>add(rg.value,String(n),date.value,data().shift,rm.value.trim()));from.value=to.value=rm.value='';from.focus();
+  },'go'),bmsg);
+from.onkeydown=to.onkeydown=rm.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();bulk.querySelector('button').click()}};
+box.append(btn('← Back',()=>ov.hidden=true),el('h2',{textContent:'Unprinted chit letter'}),lab('Letter date',date),lab('Chit operator',op),lab('Executive on duty',ex),bulk,list,
+  btn('＋ Add one chit',()=>add()),msg,btn('👁 View letter',()=>make('view'),'go'),' ',btn('📤 Share',()=>make('share')),' ',btn('⬇ Download PDF',()=>make('save'),'go'));
+const b=btn('📄 Unprinted chit letter',open);b.style.cssText='width:100%;margin-top:12px';
+(document.querySelector('#form')||document.querySelector('main')).append(b);
+})();
 </script>
 </body></html>
