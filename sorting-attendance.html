@@ -159,7 +159,9 @@ const rot=(l,d)=>{if(l.first==='G')return dow(d)===0||hols()[d]?'O':'G';const n=
 const tempOf=(id,d)=>lines().filter(l=>!l.main&&l.start<=d&&(!l.to||d<=l.to)&&l.members.includes(id)).pop();
 const lineName=l=>l.name||l.members.map(id=>staff()[id]?.name||id).join(', ');
 const hols=()=>cfg.holidays||HOL,dow=d=>new Date(d+'T12:00').getDay();
-const normal=(p,d,id)=>{const l=tempOf(id,d)||mains().find(x=>x.id===p.g);return rot(l||{first:'G'},d)};
+const groupAt=(id,g,d,h=cfg.history||[])=>{const next=h.filter(x=>x.id===id&&x.date>d).sort((a,b)=>a.date.localeCompare(b.date))[0];return next?next.from:g};
+const logMove=(c,id,g,to,d)=>{const h=c.history||[],from=groupAt(id,g,add(d,-1),h);c.history=[...h.filter(x=>x.id!==id||x.date<d),...(from!==to?[{date:d,id,from,to}]:[])]};
+const normal=(p,d,id)=>{const l=tempOf(id,d)||mains().find(x=>x.id===groupAt(id,p.g,d));return rot(l||{first:'G'},d)};
 const grid=(head,rows)=>{const t=table(head,rows);t.querySelectorAll('td').forEach(c=>{if(/^[DNOG]/.test(c.textContent)&&c.cellIndex>0&&c.textContent.length<9)c.className=c.textContent.includes('↔')?'cT':'c'+c.textContent[0]});return t};
 const days=(a,b)=>{const out=[];for(let d=a;d<=b&&out.length<62;d=add(d,1))out.push(d);return out};
 const pdfBtn=()=>window.claude?el('p',{textContent:'For PDF use Export → PDF at the top.'}):row(btn('View / save PDF',()=>window.print()));
@@ -287,7 +289,7 @@ async Dashboard(n){
   for(let i=0;i<7;i++){const day=add(today,-i);for(const c of ['D','N','G'])if(!have.has(day+c)&&Object.entries(all).some(([id,p])=>p.g!=='Removed'&&!isExec(p)&&normal(p,day,id)===c))missed.push([day,c])}
   if(n!==seq)return;
   const card=(t,v,x='')=>el('div',{className:'card'},el('small',{textContent:t}),el('b',{textContent:v}),el('small',{textContent:x}));
-  const shifts=table(['Shift','Required','Members','Empty','On leave today'],mains().map(l=>{const ids=Object.entries(all).filter(([,p])=>p.g===l.id&&!isExec(p)).map(([id])=>id),need=l.need??10;return[l.name,need,ids.length,Math.max(0,need-ids.length),ids.filter(id=>off.has(id)).length]}));
+  const shifts=table(['Shift','Required','Members','Empty','On leave today'],mains().map(l=>{const ids=Object.entries(all).filter(([id,p])=>groupAt(id,p.g,iso(new Date()))===l.id&&!isExec(p)).map(([id])=>id),need=l.need??10;return[l.name,need,ids.length,Math.max(0,need-ids.length),ids.filter(id=>off.has(id)).length]}));
   $('view').replaceChildren(el('h2',{textContent:'Today'}),el('div',{className:'cards'},card('Present',count('P')),card('Half day',count('H')),card('Absent',count('A')+count('L'),'including informed'),card('Informed leave today',off.size)),
     el('h2',{textContent:`Not saved, last 7 days (${missed.length})`}),el('div',{className:'hits'},...(missed.length?missed.map(([day,c])=>btn(`${day.slice(5)} ${c==='G'?'General':SH[c]}`,()=>{date=day;shift=c;view='Attendance';render()})):['All sheets are saved.'])),
     el('h2',{textContent:'Shift vacancies'}),shifts,
@@ -305,10 +307,10 @@ async Roster(n){
   const show=(c,d)=>c==='O'?'OFF':c==='G'&&dow(d)===6?'H':c;
   const k=team?1:2,person=([id,p])=>[p.name,...(team?[]:[id]),...ds.map(d=>show(m[d]?.m?.[id]||normal(p,d,id),d)+(m[d]?.m?.[id]?'↔':''))];
   const gap=['',...ds.map(()=>'')],temps=lines().filter(l=>!l.main&&l.start<=to&&(!l.to||l.to>=from)),busy=new Set(temps.flatMap(l=>l.members));
-  const groups=()=>[...mains().map(l=>[l.name,people.filter(([,p])=>p.g===l.id)]),['General / other',people.filter(([,p])=>!mains().some(l=>l.id===p.g))]].filter(g=>g[1].length);
+  const groups=()=>[...mains().map(l=>[l.name,people.filter(([id,p])=>groupAt(id,p.g,to)===l.id)]),['General / other',people.filter(([id,p])=>!mains().some(l=>l.id===groupAt(id,p.g,to)))]].filter(g=>g[1].length);
   const makeBody=()=>grp?groups().flatMap(([name,list])=>[[`${name} (${list.length})`,'',...ds.map(()=>'')],...list.map(person)]):team?[...mains().map(l=>[l.name,...ds.map(d=>show(rot(l,d),d))]),...(temps.length?[gap]:[]),
       ...temps.map(l=>[lineName(l),...ds.map(d=>d<l.start||(l.to&&d>l.to)?'':show(rot(l,d),d))]),gap,
-      ...people.filter(([id,p])=>p.g==='General'&&!busy.has(id)).map(person)]
+      ...people.filter(([id,p])=>groupAt(id,p.g,to)==='General'&&!busy.has(id)).map(person)]
     :people.filter(([id])=>!chosen.size||chosen.has(id)).map(person);
   const head=[...(team?['Shift']:['Name','EPF No']),...ds.map(d=>dayName(d).slice(0,3)+' '+d.slice(8)+'/'+d.slice(5,7)+(hols()[d]?'*':''))];
   const holder=el('div'),count=el('summary');let body;
@@ -390,7 +392,10 @@ async Staff(n){
   const hd=el('input',{type:'date',ariaLabel:'Holiday date'}),hn=el('input',{placeholder:'Holiday name',ariaLabel:'Holiday name'});
   const holSave=(d,name)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.holidays={...(c.holidays||HOL)};if(name)c.holidays[d]=name;else delete c.holidays[d];await write('settings/roster',c);cfg={people:{},...c};await render()});
   const run=async(fn,done='✔ Saved')=>{say('Saving…');try{await fn();drafts={};say(done)}catch(e){say('Not saved. Check your access and connection.')}};
-  const keep=async(id,p,moving)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;const old=staff()[id];if(old&&old.g!==p.g)c.history=[...(c.history||[]),{date:iso(new Date()),id,from:old.g,to:p.g}];if(moving)c.lines=(c.lines||DEF).map(l=>l.main?l:{...l,members:l.members.filter(x=>x!==id)}).filter(l=>l.main||l.members.length);c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
+  const eff=el('input',{type:'date',value:iso(new Date()),ariaLabel:'Effective from'});
+  const redate=(x,d)=>run(async()=>{const c=await read('settings/roster',true)||{};c.history=(c.history||[]).map(y=>y.id===x.id&&y.date===x.date&&y.from===x.from&&y.to===x.to?{...y,date:d}:y);await write('settings/roster',c);cfg={people:{},...c};await render()});
+  const changes=()=>{const h=[...(cfg.history||[])].sort((a,b)=>b.date.localeCompare(a.date));return h.length?el('ul',{},...h.map(x=>el('li',{},el('span',{textContent:`${all[x.id]?.name||x.id} (${x.id}): ${GL(x.from)} → ${GL(x.to)}`}),dateBox(x.date,d=>redate(x,d),'Effective date')))):el('p',{textContent:'No changes yet.'})};
+  const keep=async(id,p,moving,eff)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;const old=staff()[id];if(old&&(eff||old.g!==p.g))logMove(c,id,old.g,p.g,eff||iso(new Date()));if(moving)c.lines=(c.lines||DEF).map(l=>l.main?l:{...l,members:l.members.filter(x=>x!==id)}).filter(l=>l.main||l.members.length);c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
   const change=[
     el('h2',{textContent:'Change shift temporarily'}),finder(who),row(who),row(to),row(dateBox(a,v=>a=v,'From'),dateBox(b,v=>b=v,'To')),
     row(btn('Change shift',()=>{
@@ -398,7 +403,8 @@ async Staff(n){
       if(!who.value)return say('Choose a person.');
       run(async()=>{for(let d=a;d<=b;d=add(d,1)){const x=await read('moves/'+d,true)||{date:d,m:{}};if(to.value==='X')delete x.m[who.value];else x.m[who.value]=to.value.startsWith('L:')?rot(lines().find(l=>l.id===to.value.slice(2)),d):to.value;await write('moves/'+d,x)}await render()},`✔ Saved: ${all[who.value].name} → ${to.selectedOptions[0].textContent}, ${a}${b>a?' to '+b:''}`);
     })),
-    el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(btn('Move person',()=>lines().some(l=>!l.main&&l.id===grp.value)?(who2.value?saveLines(list=>list.map(l=>l.id===grp.value?{...l,members:[...new Set([...l.members,who2.value])]}:l),'✔ Added to the shift'):say('Choose a person.')):who2.value?run(()=>keep(who2.value,{...all[who2.value],g:grp.value},true),`✔ Saved: ${all[who2.value].name} moved to ${GL(grp.value)}`):say('Choose a person.'))),
+    el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(el('label',{},'Effective from ',eff)),row(btn('Move person',()=>lines().some(l=>!l.main&&l.id===grp.value)?(who2.value?saveLines(list=>list.map(l=>l.id===grp.value?{...l,members:[...new Set([...l.members,who2.value])]}:l),'✔ Added to the shift'):say('Choose a person.')):who2.value?run(()=>keep(who2.value,{...all[who2.value],g:grp.value},true,eff.value||iso(new Date())),`✔ Saved: ${all[who2.value].name} moved to ${GL(grp.value)} from ${eff.value}`):say('Choose a person.'))),
+    el('h2',{textContent:'Permanent changes'}),changes(),
     el('h2',{textContent:'Saved temporary changes'}),
     el('ul',{},...moves.sort((x,y)=>x.date.localeCompare(y.date)).flatMap(x=>Object.entries(x.m||{}).map(([id,v])=>el('li',{},el('span',{textContent:`${all[id]?.name||id} → ${SH[v]}`},el('small',{textContent:`${x.date} ${dayName(x.date)}`})),
       btn('✕',()=>run(async()=>{const y=await read('moves/'+x.date,true);delete y.m[id];await write('moves/'+x.date,y);await render()},'✔ Change removed'),{ariaLabel:'Remove change'}))))),
@@ -420,7 +426,7 @@ async Staff(n){
   const boxes=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName).map(([id,p])=>{const c=el('input',{type:'checkbox',value:id,onchange:()=>c.checked?chosen.add(id):chosen.delete(id)});return el('li',{},el('label',{},c,` ${p.name} (${id})`))});
   const find2=el('input',{type:'search',className:'find',placeholder:'Type a name',ariaLabel:'Search members',oninput:e=>{const t=e.target.value.trim().toLowerCase();boxes.forEach(li=>li.hidden=!li.textContent.toLowerCase().includes(t))}});
   const title=el('h2',{textContent:'Add a new shift'}),need=el('input',{type:'number',min:0,placeholder:'Required people (main shift)',ariaLabel:'Required people'});
-  const saveLines=(change,msg)=>run(async()=>{const c=await read('settings/roster',true)||{};const people={...c.people};c.lines=change(c.lines||DEF,people);c.people=people;await write('settings/roster',c);cfg={people:{},...c};await render()},msg);
+  const saveLines=(change,msg)=>run(async()=>{const c=await read('settings/roster',true)||{};const people={...c.people};c.lines=change(c.lines||DEF,people);for(const [id,p] of Object.entries(people)){const old=staff()[id];if(old&&old.g!==p.g)logMove(c,id,old.g,p.g,iso(new Date()))}c.people=people;await write('settings/roster',c);cfg={people:{},...c};await render()},msg);
   const load=l=>{editing=l;title.textContent='Edit: '+lineName(l);pn.value=l.name;need.value=l.main?l.need??10:'';start.value=l.start;end.value=l.to||'';end.disabled=!!l.main;first.value=String(l.first);chosen.clear();
     boxes.forEach(li=>{const c=li.querySelector('input');c.checked=l.main?all[c.value].g===l.id:l.members.includes(c.value);if(c.checked)chosen.add(c.value)});title.scrollIntoView({behavior:'smooth'})};
   const save=()=>{const main=!!editing?.main,name=pn.value.trim();
