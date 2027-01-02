@@ -92,6 +92,13 @@ button.warn{background:#ffd54f;border-color:#b86e00;color:#211800;font-weight:70
 .row.subs{flex-wrap:wrap}.row.subs>*{flex:1 0 30%}.picks{max-height:260px;overflow:auto;color:var(--ink)}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+.sug{max-height:240px;overflow-y:auto;background:var(--card);border-radius:8px}.sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.rh{display:flex;align-items:center;gap:14px;border-bottom:4px solid #aa222f;padding-bottom:10px;margin:14px 0}.rh img{height:60px;max-width:35%;object-fit:contain}
+.rh b{display:block;font:700 24px 'Barlow Condensed',Impact,sans-serif}.rh em{display:block;font-style:normal;font-weight:700;color:#aa222f}
+.rep th,#print th{background:#aa222f!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:56px}.sg span{border-top:1px solid #000;padding-top:4px;font-size:11px;text-align:center}
+</style>
 </head>
 <body>
 <main>
@@ -182,17 +189,18 @@ function exportRows(name,rows){
 }
 
 const table=(headers,rows)=>el('div',{className:'wrap'},el('table',{},el('tr',{},...headers.map(x=>el('th',{textContent:x}))),...rows.map(r=>el('tr',{},...r.map(x=>el('td',{textContent:x}))))));
-const printOut=(title,...nodes)=>$('print').replaceChildren(el('h2',{textContent:title}),...nodes);
+const repHead=(title,sub)=>el('div',{className:'rh'},el('img',{src:document.querySelector('.top img')?.src||'',alt:'Macktiles Lanka'}),el('div',{},el('b',{textContent:title}),el('em',{textContent:sub}),el('small',{textContent:'Sorting Production Department'})));
+const printOut=(title,...nodes)=>$('print').replaceChildren(repHead(title.startsWith('Sorting roster')?'Shift Roster':title.startsWith('Staff')?'Staff List':'Attendance Report',title),...nodes,el('div',{className:'sg'},...['Prepared by','Executive Production','Received by HR'].map(x=>el('span',{textContent:x}))));
 const btn=(text,fn,p={})=>el('button',{textContent:text,onclick:fn,...p});
 const pick=(entries,value,label)=>{const s=el('select',{ariaLabel:label},...entries.map(([v,t])=>el('option',{value:v,textContent:t})));if(value)s.value=value;return s};
 const byName=(a,b)=>a[1].name.localeCompare(b[1].name);
 const dayName=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'});
 const matches=(text,q)=>q.toLowerCase().split(/\s+/).every(w=>text.toLowerCase().includes(w));
 const finder=sel=>{
-  const opts=[...sel.options],none=opts.find(o=>!o.value),all=staff(),hits=el('div',{className:'hits'});
+  const opts=[...sel.options],none=opts.find(o=>!o.value),all=staff(),hits=el('div',{className:'sug'});
   sel.hidden=true;if(!none)sel.value='';
-  const show=()=>{const q=box.value.trim();hits.replaceChildren(...opts.filter(o=>q?o.value&&matches(o.textContent+' '+(all[o.value]?.full||''),q):true).slice(0,8).map(o=>btn(o.textContent,()=>{sel.value=o.value;box.value=o.value?o.textContent:'';hits.replaceChildren();sel.onchange?.()},{type:'button'})))};
-  const box=el('input',{type:'search',className:'find',placeholder:'🔍 Type a name or EPF, then tap it',ariaLabel:'Search names',autocomplete:'off',value:sel.value?sel.selectedOptions[0].textContent:'',oninput:()=>{if(sel.value&&none)sel.value='';else if(!none)sel.value='';show()},onfocus:()=>{box.select();show()}});
+  const show=()=>{const q=box.value.trim();hits.replaceChildren(...opts.filter(o=>q?o.value&&matches(o.textContent+' '+(all[o.value]?.full||''),q):true).map(o=>btn(o.textContent,()=>{sel.value=o.value;box.value=o.value?o.textContent:'';hits.replaceChildren();sel.onchange?.()},{type:'button',onpointerdown:e=>e.preventDefault()})))};
+  const box=el('input',{type:'search',className:'find',placeholder:'🔍 Type a name or EPF, then tap it',ariaLabel:'Search names',autocomplete:'off',value:sel.value?sel.selectedOptions[0].textContent:'',oninput:()=>{if(sel.value&&none)sel.value='';else if(!none)sel.value='';show()},onfocus:()=>{box.select();show()},onblur:()=>hits.replaceChildren()});
   return el('div',{},box,hits)};
 let find='';
 const NONE=['','Choose a person'],sub=(key,items)=>row(...items.map(([k,t])=>btn(t,()=>{V[key]=k;render()},{ariaPressed:(V[key]||items[0][0])===k})));
@@ -288,7 +296,7 @@ async Dashboard(n){
   const docs=await range('attendance',from,to),now=await range('attendance',today,today),lv=await range('leaves',today,today);if(n!==seq)return;
   const all=staff(),who={},team={},off=new Set(lv.flatMap(d=>Object.keys(d.m||{})));
   for(const d of docs)for(const [id,m] of Object.entries(d.marks||{})){const p=all[id];if(!p)continue;
-    const w=who[id]||={name:p.name,P:0,H:0,A:0,L:0},t=team[p.g]||={got:0,all:0};w[m]++;t.all++;t.got+=m==='P'?1:m==='H'?.5:0}
+    const w=who[id]||={name:p.name,P:0,H:0,A:0,L:0},t=team[groupAt(id,p.g,d.date)]||={got:0,all:0};w[m]++;t.all++;t.got+=m==='P'?1:m==='H'?.5:0}
   const pct=t=>t?.all?Math.round(t.got/t.all*100):null,ranked=mains().map(l=>[l.name,pct(team[l.id])]).filter(x=>x[1]!==null).sort((a,b)=>b[1]-a[1]);
   const top=Object.values(who).filter(w=>w.A+w.L).sort((a,b)=>b.A+b.L-a.A-a.L||b.A-a.A).slice(0,5);
   const full=Object.values(who).filter(w=>w.P&&!(w.H+w.A+w.L)).map(w=>w.name);
@@ -310,7 +318,7 @@ async Dashboard(n){
 async Roster(n){
   const from=V.rf||=date,to=V.rt||=add(from,13),mv=await range('moves',from,to),att=await range('attendance',from,to);if(n!==seq)return;
   const rec={};for(const a of att){const day=rec[a.date]||={who:{},sh:new Set()};day.sh.add(a.shift);for(const id in a.marks)day.who[id]=a.shift}
-  const worked=(id,d)=>d>iso(new Date())?null:rec[d]?.who[id]||(d<iso(new Date())&&rec[d]?.sh.has('D')&&rec[d]?.sh.has('N')?'O':null);
+  const worked=(id,d)=>d>iso(new Date())?null:rec[d]?.who[id]||(d<iso(new Date())&&rec[d]?.sh.has('D')&&rec[d]?.sh.has('N')&&(rec[d].sh.has('G')||dow(d)===0)?'O':null);
   const all=staff(),ds=days(from,to),m=Object.fromEntries(mv.map(x=>[x.date,x])),grp=V.rv==='grp',team=!grp&&V.rv!=='emp';
   const people=Object.entries(all).filter(([,p])=>p.g!=='Removed'&&!isExec(p)).sort(byName);
   const chosen=V.sel||=new Set();
@@ -372,9 +380,21 @@ async Report(n){
   const sections={
     sum:[['Summary',['EPF','Name','Present','Half','Absent (all)','Informed','Cover full','Cover half','Holiday worked'],sel.map(([id,p])=>{const [pr,hf,inf,ab,...rest]=c[id];return[id,p.full||p.name,pr,hf,ab+inf,inf,...rest]})]],
     day:[['Daily register',['EPF','Name',...ds.map(d=>d.slice(5))],sel.map(([id,p])=>[id,p.name,...ds.map(d=>reg[id]?.[d]?.join(', ')||'')])]],
-    chg:[['Temporary shift changes',['Date','EPF','Name','Changed to'],sort(mv.flatMap(d=>Object.entries(d.m||{}).filter(([id])=>mine(id)).map(([id,v])=>[d.date,id,nm(id),SH[v]])))],
-      ['Permanent shift changes',['Date','EPF','Name','From','To'],sort((cfg.history||[]).filter(x=>x.date>=from&&x.date<=to&&mine(x.id)).map(x=>[x.date,x.id,nm(x.id),GL(x.from),GL(x.to)]))]],
     leave:[['Leave and absence',['Date','EPF','Name','Type','Reason'],sort(Object.entries(off).map(([k,v])=>{const [dt,id]=k.split('|');return[dt,id,nm(id),...v]}).filter(x=>mine(x[1])))]]};
+  // Changes: back-to-back days become one row; the built-in one-person rotations are not changes.
+  const far=add(to,60),items=[],runs=[],last={},label=v=>v==='O'?'OFF':SH[v]||v;
+  for(const x of [...await range('moves',from,far)].sort((p,q)=>p.date.localeCompare(q.date))){
+    for(const [id,v] of Object.entries(x.m||{}))items.push([id,label(v),x.date]);
+    for(const [k,ids] of Object.entries(x.c||{}))for(const [id,len] of Object.entries(ids))items.push([id,label(k)+' duty cover'+(len==='half'?' (half day)':''),x.date])}
+  if(n!==seq)return;
+  for(const [id,what,d] of items){const k=id+what,r=last[k];if(r&&add(r.b,1)===d)r.b=d;else runs.push(last[k]={id,what,a:d,b:d})}
+  const builtin=new Set(DEF.map(l=>l.id)),hist=[...(cfg.history||[])].filter(x=>mine(x.id)).sort((p,q)=>q.date.localeCompare(p.date));
+  sections.chg=[['Permanent shift changes',['Effective from','EPF','Name','From','To'],hist.map(x=>[x.date,x.id,nm(x.id),GL(x.from),GL(x.to)])],
+    ['Temporary shift changes',['From date','To date','EPF','Name','Change'],[...runs.map(r=>[r.a,r.b,r.id,nm(r.id),r.what]),
+      ...lines().filter(l=>!l.main&&!builtin.has(l.id)&&l.start<=far&&(!l.to||l.to>=from)).flatMap(l=>l.members.map(id=>[l.start,l.to||'No end',id,nm(id),'Temporary: '+lineName(l)]))].filter(x=>mine(x[2])).sort((p,q)=>q[0].localeCompare(p[0]))]];
+  // A date is saved only when Save is pressed.
+  const saveDate=async(x,d)=>{say('Saving…');try{const cf=await read('settings/roster',true)||{};cf.history=(cf.history||[]).map(y=>y.id===x.id&&y.date===x.date&&y.from===x.from&&y.to===x.to?{...y,date:d}:y);await write('settings/roster',cf);cfg={people:{},...cf};await render();say('✔ Saved')}catch(e){say('Not saved. Check your connection.')}};
+  const edits=V.rp==='chg'&&hist.length?[el('details',{},el('summary',{textContent:'Correct an effective date'}),el('ul',{},...hist.map(x=>{const i=el('input',{type:'date',value:x.date,ariaLabel:'Effective date'});return el('li',{},el('span',{textContent:`${nm(x.id)}: ${GL(x.from)} → ${GL(x.to)}`}),i,btn('Save',()=>i.value&&saveDate(x,i.value)))})))]:[];
   sections.log=[['Change log',['Date','Shift','Changed at','By','What changed'],docs.flatMap(d=>(d.log||[]).map(x=>[d.date,d.team||SH[d.shift],x.at,x.by,x.what])).sort((a,b)=>b[2].localeCompare(a[2]))]];
   const on=V.on||=date,one=await range('attendance',on,on);if(n!==seq)return;
   const byDate=['D','N','G'].filter(k=>!V.os||k===V.os).map(k=>{const doc=one.find(d=>d.shift===k);return[`${SH[k]} ${on}${doc?.by?', by '+doc.by:doc?'':' (not saved)'}`,['EPF','Name','Status','Note'],Object.entries(doc?.marks||{}).filter(([id])=>mine(id)).map(([id,m])=>[id,doc.names?.[id]||nm(id),ST[m],doc.notes?.[id]||''])]});
@@ -383,7 +403,7 @@ async Report(n){
   const nodes=part.flatMap(([t,h,x])=>[el('h2',{textContent:`${t} (${x.length})`}),table(h,x)]);
   const subs=sub('rp',[['sum','Summary'],['date','By date'],['day','Daily'],['chg','Changes'],['leave','Leave'],['log','Log']]);subs.classList.add('subs');
   $('view').replaceChildren(subs,
-    isDate?row(dateBox(on,v=>{V.on=v;render()},'Date'),os):row(dateBox(from,v=>{V.from=v;render()},'From'),dateBox(to,v=>{V.to=v;render()},'To')),finder(who),row(who),...nodes,pdfBtn(),
+    isDate?row(dateBox(on,v=>{V.on=v;render()},'Date'),os):row(dateBox(from,v=>{V.from=v;render()},'From'),dateBox(to,v=>{V.to=v;render()},'To')),finder(who),row(who),el('div',{className:'rep'},repHead(isDate?'Attendance Report':'Attendance Report',isDate?on:from+' to '+to),...nodes),...edits,pdfBtn(),
     row(btn('Download',()=>exportRows(isDate?`attendance_${on}_${V.os||'all'}`:`${V.rp||'sum'}_${from}_${to}`,part.flatMap(([t,h,x])=>[[t],h,...x,[]])))),
     row(btn('Download all for HR',()=>exportRows('hr_'+from+'_'+to,Object.values(sections).flat().flatMap(([t,h,x])=>[[t],h,...x,[]])))));
   printOut(isDate?`Attendance ${on}`:`Attendance report ${from} to ${to}`,...nodes.map(x=>x.cloneNode(true)));
@@ -403,8 +423,6 @@ async Staff(n){
   const holSave=(d,name)=>run(async()=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;c.holidays={...(c.holidays||HOL)};if(name)c.holidays[d]=name;else delete c.holidays[d];await write('settings/roster',c);cfg={people:{},...c};await render()});
   const run=async(fn,done='✔ Saved')=>{say('Saving…');try{await fn();drafts={};say(done)}catch(e){say('Not saved. Check your access and connection.')}};
   const eff=el('input',{type:'date',value:iso(new Date()),ariaLabel:'Effective from'});
-  const redate=(x,d)=>run(async()=>{const c=await read('settings/roster',true)||{};c.history=(c.history||[]).map(y=>y.id===x.id&&y.date===x.date&&y.from===x.from&&y.to===x.to?{...y,date:d}:y);await write('settings/roster',c);cfg={people:{},...c};await render()});
-  const changes=()=>{const h=[...(cfg.history||[])].sort((a,b)=>b.date.localeCompare(a.date));return h.length?el('ul',{},...h.map(x=>el('li',{},el('span',{textContent:`${all[x.id]?.name||x.id} (${x.id}): ${GL(x.from)} → ${GL(x.to)}`}),dateBox(x.date,d=>redate(x,d),'Effective date')))):el('p',{textContent:'No changes yet.'})};
   const keep=async(id,p,moving,eff)=>{const c=await read('settings/roster',true)||{};c.anchor||=cfg.anchor;const old=staff()[id];if(old&&(eff||old.g!==p.g))logMove(c,id,old.g,p.g,eff||iso(new Date()));if(moving)c.lines=(c.lines||DEF).map(l=>l.main?l:{...l,members:l.members.filter(x=>x!==id)}).filter(l=>l.main||l.members.length);c.people={...c.people,[id]:p};await write('settings/roster',c);cfg=c;await render()};
   const change=[
     el('h2',{textContent:'Change shift temporarily'}),finder(who),row(who),row(to),row(dateBox(a,v=>a=v,'From'),dateBox(b,v=>b=v,'To')),
@@ -414,7 +432,7 @@ async Staff(n){
       run(async()=>{for(let d=a;d<=b;d=add(d,1)){const x=await read('moves/'+d,true)||{date:d,m:{}};if(to.value==='X')delete x.m[who.value];else x.m[who.value]=to.value.startsWith('L:')?rot(lines().find(l=>l.id===to.value.slice(2)),d):to.value;await write('moves/'+d,x)}await render()},`✔ Saved: ${all[who.value].name} → ${to.selectedOptions[0].textContent}, ${a}${b>a?' to '+b:''}`);
     })),
     el('h2',{textContent:'Change group permanently'}),finder(who2),row(who2,grp),row(el('label',{},'Effective from ',eff)),row(btn('Move person',()=>lines().some(l=>!l.main&&l.id===grp.value)?(who2.value?saveLines(list=>list.map(l=>l.id===grp.value?{...l,members:[...new Set([...l.members,who2.value])]}:l),'✔ Added to the shift'):say('Choose a person.')):who2.value?run(()=>keep(who2.value,{...all[who2.value],g:grp.value},true,eff.value||iso(new Date())),`✔ Saved: ${all[who2.value].name} moved to ${GL(grp.value)} from ${eff.value}`):say('Choose a person.'))),
-    el('h2',{textContent:'Permanent changes'}),changes(),
+    row(btn('View all changes',()=>{view='Report';V.rp='chg';render()})),
     el('h2',{textContent:'Saved temporary changes'}),
     el('ul',{},...moves.sort((x,y)=>x.date.localeCompare(y.date)).flatMap(x=>Object.entries(x.m||{}).map(([id,v])=>el('li',{},el('span',{textContent:`${all[id]?.name||id} → ${SH[v]}`},el('small',{textContent:`${x.date} ${dayName(x.date)}`})),
       btn('✕',()=>run(async()=>{const y=await read('moves/'+x.date,true);delete y.m[id];await write('moves/'+x.date,y);await render()},'✔ Change removed'),{ariaLabel:'Remove change'}))))),
