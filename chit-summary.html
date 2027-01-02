@@ -85,7 +85,7 @@ let shift,cancel,names=[];
 $('cards').append(...types.map(t=>{const d=el('section',{className:'card'});d.dataset.t=t;
 d.innerHTML=`<h2>${t}<span class="sum"></span></h2><div class="row"><label>Start no<input class="s" inputmode="numeric"></label><label>End no<input class="e" inputmode="numeric"></label></div><label>Cancel chit no</label><div class="row"><input class="x" inputmode="numeric" enterkeyhint="done" aria-label="${t} cancel chit no" placeholder="Number or last 3 digits"><button class="s add">＋ Add</button></div><div class="chips"></div><div class="err"></div>`;
 const x=d.querySelector('.x'),add=()=>{
-  const s=+d.querySelector('input.s').value,e=+d.querySelector('.e').value,v=x.value.trim(),err=d.querySelector('div.err');
+  const s=+d.querySelector('input.s').value,e=+d.querySelector('.e').value,v=plain(x.value),err=d.querySelector('div.err');
   if(!v)return;
   if(!s){err.textContent='Enter the start number first.';return}
   if(!e){const n=v===String(s)||(v.length>=3&&String(s).endsWith(v))?s:+v;
@@ -102,6 +102,9 @@ const x=d.querySelector('.x'),add=()=>{
   cancel[t].push(hit[0]);x.value='';err.textContent='';calc();x.focus()};
 d.querySelector('.add').onclick=add;x.onchange=add;x.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();add()}};
 return d}));
+const code=(t,n,date)=>n===''||n==null||n==='-'?'-':`${String(date).slice(2,4)}/${t.toUpperCase()}-${String(n).padStart(8,'0')}`;
+const plain=v=>v.trim().replace(/^.*-/,'').replace(/^0+(?=\d)/,'');
+document.addEventListener('change',e=>{if(e.target.matches('input.s,input.e')){e.target.value=plain(e.target.value);calc()}},true);
 function data(){
   const rows=types.map(t=>{const d=document.querySelector(`[data-t="${t}"]`),start=d.querySelector('input.s').value.trim(),end=d.querySelector('.e').value.trim();
     const ok=/^\d+$/.test(start)&&/^\d+$/.test(end)&&+end>=+start&&end-start<5000,qty=ok?end-start+1:0;
@@ -112,7 +115,7 @@ function calc(){
   const r=data().rows;
   r.forEach(o=>{const d=document.querySelector(`[data-t="${o.type}"]`);
     d.querySelector('.sum').textContent=o.ok?`${o.qty} chits, ${o.cancel.length} cancel, ${o.good} OK`:'';
-    d.querySelector('.chips').replaceChildren(...o.cancel.map(n=>el('button',{textContent:n+' ✕',ariaLabel:'Remove '+n,onclick:()=>{cancel[o.type]=cancel[o.type].filter(v=>v!==n);calc()}})))});
+    d.querySelector('.chips').replaceChildren(...o.cancel.map(n=>el('button',{textContent:code(o.type,n,$('date').value)+' ✕',ariaLabel:'Remove '+n,onclick:()=>{cancel[o.type]=cancel[o.type].filter(v=>v!==n);calc()}})))});
   const sum=k=>r.reduce((a,o)=>a+(k==='c'?(o.ok?o.cancel.length:0):o[k]),0);
   $('total').textContent=`Total ${sum('qty')} chits, ${sum('c')} cancel, ${sum('good')} QC okay`;
   $('msg').textContent='';
@@ -260,7 +263,7 @@ let recs=store_('chit-recs')||{},clean;
 const keep=(v,at)=>{recs[key(v)]={v,at};store_('chit-recs',recs)};
 const snap=()=>{const v=data();return JSON.stringify([v.operator,v.exec,v.qc,v.remark,v.rows.map(o=>[o.start,o.end,o.cancel,o.note])])};
 document.querySelectorAll('[data-t] h2').forEach(h=>h.firstChild.textContent=lab(h.closest('[data-t]').dataset.t));
-body=v=>v.rows.map(o=>[lab(o.type),o.start||'-',o.end||'-',o.ok?o.qty:'-',o.cancel.join(', ')||'-',o.ok?o.good:'-',o.note||'-']);
+body=v=>v.rows.map(o=>[lab(o.type),code(o.type,o.start,v.date),code(o.type,o.end,v.date),o.ok?o.qty:'-',o.cancel.map(n=>code(o.type,n,v.date)).join(', ')||'-',o.ok?o.good:'-',o.note||'-']);
 
 /* operators and executives for the selected date and shift, from the attendance app */
 const lists={op:[],exec:[]};
@@ -359,7 +362,7 @@ function build(list,log,from,to,f){
   const group=fn=>{const m={};list.forEach(v=>v.rows.filter(r=>r.ok).forEach(r=>{const k=fn(v,r),g=m[k]||(m[k]={s:new Set(),q:0,c:0,g:0});g.s.add(key(v));g.q+=r.qty;g.c+=r.cancel.length;g.g+=r.good}));return Object.entries(m)};
   const sec=(t,label,rows)=>({t,head:[label,'Reports','Chits','Cancel','QC okay','Cancel %'],w:[4,1,1,1,1,1],rows:rows.map(([k,g])=>[k,g.s.size,g.q,g.c,g.g,(g.c*100/g.q).toFixed(1)])});
   const ops=group(v=>v.operator).sort((a,b)=>b[1].q-a[1].q),top=ops[0],worst=[...ops].sort((a,b)=>b[1].c-a[1].c)[0];
-  const cancels=list.flatMap(v=>v.rows.filter(r=>r.cancel.length).map(r=>[v.date,v.shift,v.operator,lab(r.type),r.cancel.length,r.cancel.join(', ')]));
+  const cancels=list.flatMap(v=>v.rows.filter(r=>r.cancel.length).map(r=>[v.date,v.shift,v.operator,lab(r.type),r.cancel.length,r.cancel.map(n=>code(r.type,n,v.date)).join(', ')]));
   const notes=list.flatMap(v=>v.rows.filter(r=>r.note).map(r=>[v.date,v.shift,v.operator,lab(r.type),r.note]));
   const changes=(log||[]).filter(r=>!f||r[2]===f);
   return{title:'Chit Summary Report',sub:(from===to?from:from+' to '+to)+(f?'  '+f+' shift':''),file:'Chit-report-'+from+'-'+to,parts:[
@@ -393,9 +396,9 @@ const problem=t=>{const s=+card(t).querySelector('input.s').value,l=last[t];if(!
   return s<=l.n?`${s} is already used. Next is ${l.n+1}.`:`${s-l.n-1} chit(s) skipped. Next is ${l.n+1}.`};
 function mark(){types.forEach(t=>{const c=card(t),p=problem(t),l=last[t],i=c.querySelector('input.s'),used=p&&c.querySelector('.e').value!=='';
   const show=p&&(used||i.value!==i.dataset.auto);i.style.outline=show?'3px solid #e08a00':'';
-  c.querySelector('.seq').classList.toggle('warn',!!show);c.querySelector('.seq').textContent=show?'⚠ '+p:l?`Previous end: ${l.n} (${l.at})`:''})}
+  c.querySelector('.seq').classList.toggle('warn',!!show);c.querySelector('.seq').textContent=show?'⚠ '+p:l?`Previous end: ${code(t,l.n,l.at)} (${l.at})`:''})}
 function apply(list,k){
-  last={};list.filter(v=>key(v)<k).sort((a,b)=>key(a).localeCompare(key(b))).forEach(v=>v.rows.filter(r=>r.ok).forEach(r=>last[r.type]={n:+r.end,at:v.date+' '+v.shift}));
+  last={};list.filter(v=>key(v)<k&&v.date.slice(0,4)===k.slice(0,4)).sort((a,b)=>key(a).localeCompare(key(b))).forEach(v=>v.rows.filter(r=>r.ok).forEach(r=>last[r.type]={n:+r.end,at:v.date+' '+v.shift}));
   if(baseKey!==k)types.forEach(t=>{const i=card(t).querySelector('input.s');if(i.value===''||i.value===i.dataset.auto){i.value=last[t]?last[t].n+1:'';i.dataset.auto=i.value}});
   mark();
 }
